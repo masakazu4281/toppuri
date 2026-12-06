@@ -15,8 +15,9 @@ var LABEL_ERR = 'TOPPURI/読めない';
 
 // 送り主ごとの読み分け（件名で予約/キャンセルを判定）
 var SOURCES = [
-  { ch: 'じゃらん', q: 'from:jalan.net subject:(予約通知 OR キャンセル通知 OR 変更通知)', parse: parseJalan_ },
-  { ch: '楽天', q: 'from:mail.travel.rakuten.co.jp subject:(予約通知 OR キャンセル通知 OR 変更通知)', parse: parseRakuten_ }
+  // じゃらんはGmailを「携帯メール」で登録（送信元 jalan-yoyakutsutsi@jalan.net、件名の形が違う可能性があるため件名で絞らない）
+  { ch: 'じゃらん', q: 'from:jalan.net -subject:(送信テスト OR 認証)', parse: parseJalan_ },
+  { ch: '楽天', q: 'from:mail.travel.rakuten.co.jp subject:(予約通知 OR キャンセル通知 OR 変更通知 OR 日程短縮通知) -subject:送信先設定', parse: parseRakuten_ }
   // Booking.com・CHILLNN・一休ほかは通知メールの実物を確認してから追加する
 ];
 
@@ -78,7 +79,7 @@ function parseJalan_(subject, body) {
 function parseRakuten_(subject, body) {
   var id = field_(body, '予約番号');
   var inD = ymd_(field_(body, 'チェックイン日時'));
-  var outD = ymd_(field_(body, 'チェックアウト日時'));
+  var outD = ymd_(field_(body, 'チェックアウト日時?'));
   var rm = field_(body, '(?:部屋数|室数)');
   return { id: id, kind: kindOf_(subject, body), type: typeOf_(field_(body, '部屋タイプ')),
     in: inD, out: outD || (inD ? addDays_(inD, parseInt((field_(body, '泊数').match(/\d+/) || [1])[0], 10)) : ''),
@@ -104,6 +105,8 @@ function processMail() {
           var mid = m.getId();
           if (seen[mid]) return;
           var r = src.parse(m.getSubject(), m.getPlainBody());
+          if (/テスト|送信先設定|認証/.test(m.getSubject())) { seen[mid] = true; return; }
+          if (r.in && r.in < addDays_(fmt_(new Date()), -3)) { seen[mid] = true; log_('過去日のため無視', src.ch + ' ' + m.getSubject()); return; }
           if (!r.id || !r.type || !r.in) { th.addLabel(err); log_('読めない', src.ch + ' ' + m.getSubject()); return; }
           applyRsv_(rsv, src.ch, r, m);
           seen[mid] = true;
