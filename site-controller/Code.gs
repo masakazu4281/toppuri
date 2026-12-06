@@ -244,3 +244,8 @@ function rebuildInventory() {
   });
   recompute_(Object.keys(keys).sort(), '初期計算', true);
 }
+
+// LINE速報のテスト（手動実行用）
+function testLine() {
+  lineBroadcast_('【テスト】在庫台帳ボットからの予約速報テストです。予約が入るとこの形で届きます。');
+}
