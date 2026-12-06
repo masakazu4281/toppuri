@@ -18,7 +18,8 @@ var SOURCES = [
   // じゃらんはGmailを「携帯メール」で登録（送信元 jalan-yoyakutsutsi@jalan.net、件名の形が違う可能性があるため件名で絞らない）
   { ch: 'じゃらん', q: 'from:jalan.net -subject:(送信テスト OR 認証)', parse: parseJalan_ },
   { ch: '楽天', q: 'from:mail.travel.rakuten.co.jp subject:(予約通知 OR キャンセル通知 OR 変更通知 OR 日程短縮通知) -subject:送信先設定', parse: parseRakuten_ }
-  // Booking.com・CHILLNN・一休ほかは通知メールの実物を確認してから追加する
+  ,{ ch: 'Expedia', q: 'from:(expedia.com OR expediapartnercentral.com OR expediagroup.com) subject:(予約 OR キャンセル OR 変更 OR reservation OR booking OR cancellation OR modification)', parse: parseExpedia_ }
+  // Booking.com・CHILLNN・一休ほかは通知メールの実物を確認してから追加する（Expediaも実物が来たら書式を確認して直す）
 ];
 
 function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k); }
@@ -42,6 +43,10 @@ function log_(kind, msg) { sheet_('ログ', H_LOG).appendRow([now_(), kind, msg]
 // ---------- 読み分け ----------
 function typeOf_(s) {
   s = String(s || '');
+  // Expedia の客室名: ラグジュアリー テント=ドーム / デラックス ヴィラ=セミスイート / ラグジュアリー ヴィラ=スイート
+  if (/テント|tent/i.test(s)) return 'ドーム';
+  if (/デラックス\s*ヴィラ|deluxe\s*villa/i.test(s)) return 'セミスイート';
+  if (/ラグジュアリー\s*ヴィラ|luxury\s*villa/i.test(s)) return 'スイート';
   if (/semisuite|セミスイート|デラックス/i.test(s)) return 'セミスイート';
   if (/suite|スイート|YURAFU/i.test(s)) return 'スイート';
   if (/dome|ドーム/i.test(s)) return 'ドーム';
@@ -61,8 +66,8 @@ function addDays_(ymd, n) {
   return d.toISOString().slice(0, 10);
 }
 function kindOf_(subject, body) {
-  if (/キャンセル|取消|ＣＸＬ|CXL/i.test(subject)) return 'キャンセル';
-  if (/変更/.test(subject)) return '変更';
+  if (/キャンセル|取消|ＣＸＬ|CXL|cancel/i.test(subject)) return 'キャンセル';
+  if (/変更|modif|change/i.test(subject)) return '変更';
   return '予約';
 }
 
@@ -85,6 +90,17 @@ function parseRakuten_(subject, body) {
     in: inD, out: outD || (inD ? addDays_(inD, parseInt((field_(body, '泊数').match(/\d+/) || [1])[0], 10)) : ''),
     rooms: rm ? parseInt((rm.match(/\d+/) || [1])[0], 10) : 1,
     people: field_(body, '人数'), total: (field_(body, '合計\\(A\\)') || '') };
+}
+
+// Expedia（実物未確認のため日本語・英語の両方のラベルを試す）
+function parseExpedia_(subject, body) {
+  var id = field_(body, '(?:予約番号|予約 ID|予約ID|旅程番号|Reservation ID|Confirmation number|Itinerary(?: number)?)');
+  var inD = ymd_(field_(body, '(?:チェックイン(?:日)?|Check-?in(?: date)?)').replace(/(\w{3}) (\d{1,2}), (\d{4})/, function (a, mo, d, y) { return y + '-' + ('JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(mo) / 3 + 1) + '-' + d; }));
+  var outD = ymd_(field_(body, '(?:チェックアウト(?:日)?|Check-?out(?: date)?)').replace(/(\w{3}) (\d{1,2}), (\d{4})/, function (a, mo, d, y) { return y + '-' + ('JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(mo) / 3 + 1) + '-' + d; }));
+  var rm = field_(body, '(?:客室数|部屋数|Rooms?)');
+  return { id: id, kind: kindOf_(subject, body), type: typeOf_(field_(body, '(?:客室タイプ|客室|部屋タイプ|Room type|Room)')),
+    in: inD, out: outD, rooms: rm ? parseInt((rm.match(/\d+/) || [1])[0], 10) : 1,
+    people: field_(body, '(?:人数|大人|Adults|Guests)'), total: '' };
 }
 
 // ---------- メイン（1分ごと） ----------
