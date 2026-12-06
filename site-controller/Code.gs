@@ -19,6 +19,7 @@ var SOURCES = [
   { ch: 'じゃらん', q: 'from:jalan.net -subject:(送信テスト OR 認証)', parse: parseJalan_ },
   { ch: '楽天', q: 'from:mail.travel.rakuten.co.jp subject:(予約通知 OR キャンセル通知 OR 変更通知 OR 日程短縮通知) -subject:送信先設定', parse: parseRakuten_ }
   ,{ ch: 'Expedia', q: 'from:(expedia.com OR expediapartnercentral.com OR expediagroup.com) subject:(予約 OR キャンセル OR 変更 OR reservation OR booking OR cancellation OR modification)', parse: parseExpedia_ }
+  ,{ ch: 'Trip.com', q: 'from:(trip.com OR ctrip.com) subject:(予約 OR キャンセル OR 変更 OR booking OR reservation OR cancellation OR modification OR order) -subject:(審査 OR 認証 OR verification OR 契約)', parse: parseTrip_ }
   // Booking.com・CHILLNN・一休ほかは通知メールの実物を確認してから追加する（Expediaも実物が来たら書式を確認して直す）
 ];
 
@@ -53,7 +54,7 @@ function typeOf_(s) {
   return '';
 }
 function field_(body, labelRe) {
-  var m = body.match(new RegExp('^[\\s　]*' + labelRe + '[\\s　]*[：:][\\s　]*(.+)$', 'm'));
+  var m = body.match(new RegExp('^[\\s　]*' + labelRe + '[\\s　]*[：:][\\s　]*(.+)$', 'mi'));
   return m ? m[1].trim() : '';
 }
 function ymd_(s) {
@@ -101,6 +102,17 @@ function parseExpedia_(subject, body) {
   return { id: id, kind: kindOf_(subject, body), type: typeOf_(field_(body, '(?:客室タイプ|客室|部屋タイプ|Room type|Room)')),
     in: inD, out: outD, rooms: rm ? parseInt((rm.match(/\d+/) || [1])[0], 10) : 1,
     people: field_(body, '(?:人数|大人|Adults|Guests)'), total: '' };
+}
+
+// Trip.com（実物未確認。eBookingの通知メールで使われそうな日本語・英語ラベルを試す）
+function parseTrip_(subject, body) {
+  var r = parseExpedia_(subject, body);
+  if (!r.id) r.id = field_(body, '(?:予約ID|注文番号|オーダー番号|Booking (?:No\\.?|number|ID)|Order (?:No\\.?|number|ID)|Trip\\.com (?:booking|order) (?:no\\.?|number))');
+  if (!r.type) r.type = typeOf_(field_(body, '(?:部屋タイプ名|客室タイプ名|ルームタイプ|Room (?:type|name))'));
+  if (!r.in) r.in = ymd_(field_(body, '(?:到着日|宿泊日|Arrival(?: date)?)'));
+  if (!r.out) r.out = ymd_(field_(body, '(?:出発日|Departure(?: date)?)'));
+  if (r.in && !r.out) r.out = addDays_(r.in, parseInt((field_(body, '(?:泊数|Nights?)').match(/\d+/) || [1])[0], 10));
+  return r;
 }
 
 // ---------- メイン（1分ごと） ----------
