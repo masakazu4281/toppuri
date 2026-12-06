@@ -19,6 +19,7 @@ var SOURCES = [
   { ch: 'じゃらん', q: 'from:jalan.net -subject:(送信テスト OR 認証)', parse: parseJalan_ },
   { ch: '楽天', q: 'from:mail.travel.rakuten.co.jp subject:(予約通知 OR キャンセル通知 OR 変更通知 OR 日程短縮通知) -subject:送信先設定', parse: parseRakuten_ }
   ,{ ch: 'Expedia', q: 'from:(expedia.com OR expediapartnercentral.com OR expediagroup.com) subject:(予約 OR キャンセル OR 変更 OR reservation OR booking OR cancellation OR modification)', parse: parseExpedia_ }
+  ,{ ch: 'Agoda', q: 'from:agoda subject:(予約 OR キャンセル OR 変更 OR booking OR reservation OR cancellation OR amendment OR modification) -subject:(審査 OR 認証 OR パスコード OR verification OR passcode OR 契約)', parse: parseAgoda_ }
   ,{ ch: 'Trip.com', q: 'from:(trip.com OR ctrip.com) subject:(予約 OR キャンセル OR 変更 OR booking OR reservation OR cancellation OR modification OR order) -subject:(審査 OR 認証 OR verification OR 契約)', parse: parseTrip_ }
   // Booking.com・CHILLNN・一休ほかは通知メールの実物を確認してから追加する（Expediaも実物が来たら書式を確認して直す）
 ];
@@ -46,6 +47,8 @@ function typeOf_(s) {
   s = String(s || '');
   // Expedia の客室名: ラグジュアリー テント=ドーム / デラックス ヴィラ=セミスイート / ラグジュアリー ヴィラ=スイート
   if (/テント|tent/i.test(s)) return 'ドーム';
+  // Agoda の客室名: デラックス バンガロー=ドーム（「デラックス」判定より先に見る）/ デラックス ヴィラ=セミスイート / スイート ヴィラ=スイート
+  if (/バンガロー|bungalow/i.test(s)) return 'ドーム';
   if (/デラックス\s*ヴィラ|deluxe\s*villa/i.test(s)) return 'セミスイート';
   if (/ラグジュアリー\s*ヴィラ|luxury\s*villa/i.test(s)) return 'スイート';
   if (/semisuite|セミスイート|デラックス/i.test(s)) return 'セミスイート';
@@ -112,6 +115,16 @@ function parseTrip_(subject, body) {
   if (!r.in) r.in = ymd_(field_(body, '(?:到着日|宿泊日|Arrival(?: date)?)'));
   if (!r.out) r.out = ymd_(field_(body, '(?:出発日|Departure(?: date)?)'));
   if (r.in && !r.out) r.out = addDays_(r.in, parseInt((field_(body, '(?:泊数|Nights?)').match(/\d+/) || [1])[0], 10));
+  return r;
+}
+
+// Agoda（実物未確認。YCSの通知メールで使われそうなラベルを試す。「20 Dec 2026」「December 20, 2026」形式も読む）
+function parseAgoda_(subject, body) {
+  var b = String(body).replace(/(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{4})/g, function (a, d, mo, y) { return y + '-' + ('JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(mo) / 3 + 1) + '-' + d; })
+    .replace(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2}),?\s+(\d{4})/g, function (a, mo, d, y) { return y + '-' + ('JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(mo) / 3 + 1) + '-' + d; });
+  var r = parseTrip_(subject, b);
+  if (!r.id) r.id = field_(b, '(?:予約番号|Booking ID|Booking reference|Agoda booking ID)');
+  if (!r.type) r.type = typeOf_(field_(b, '(?:客室タイプ|部屋の種類|Room Type)'));
   return r;
 }
 
