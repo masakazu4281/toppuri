@@ -249,3 +249,20 @@ function rebuildInventory() {
 function testLine() {
   lineBroadcast_('【テスト】在庫台帳ボットからの予約速報テストです。予約が入るとこの形で届きます。');
 }
+
+// 初回だけ: 最初のシートに入れた初期データを「予約」タブへ移して在庫を計算し直す（手動実行用）
+function migrateSeed() {
+  var ss = ss_(), rsv = sheet_('予約', H_RSV);
+  ss.getSheets().forEach(function (sh) {
+    if (['予約', '在庫', '反映待ち', 'ログ'].indexOf(sh.getName()) >= 0) return;
+    var v = sh.getDataRange().getValues();
+    if (v.length < 2 || v[0][0] !== 'チャネル') return;
+    var have = {};
+    rsv.getDataRange().getValues().slice(1).forEach(function (r) { have[r[11]] = true; });
+    var add = v.slice(1).filter(function (r) { return r[0] && !have[r[11]]; });
+    if (add.length) rsv.getRange(rsv.getLastRow() + 1, 1, add.length, add[0].length).setValues(add);
+    log_('設定', sh.getName() + ' から ' + add.length + ' 件を予約タブへ移行');
+    ss.deleteSheet(sh);
+  });
+  rebuildInventory();
+}
