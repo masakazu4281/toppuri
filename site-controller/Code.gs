@@ -201,8 +201,12 @@ function doGet(e) {
     recompute_(keys, '見回り ' + p.ch + ' ' + r.id);
     return json_({ ok: true });
   }
+  if (p.api === 'line') {   // Claude からスタッフLINEへ速報: ?api=line&text=...
+    lineBroadcast_(String(p.text || '').slice(0, 1000));
+    return json_({ ok: true });
+  }
   if (p.api === 'inventory') {
-    return json_({ now: now_(), rows: sheet_('在庫', H_INV).getDataRange().getValues().slice(1).map(function (r) { return [fmtCell_(r[0]), r[1], r[3], r[4]]; }) });
+    return json_({ now: now_(), rows: sheet_('在庫', H_INV).getDataRange().getValues().slice(1).map(function (r) { return [fmtCell_(r[0]), r[1], r[3], r[4], r[5]]; }) });
   }
   return json_({ error: 'api' });
 }
