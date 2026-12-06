@@ -1,2 +1,3 @@
-# toppuri
-TOPPURI staff pages (no personal data)
+# TOPPURI
+
+スタッフ用の画面（タイムカード・スタッフ用ページ）。個人情報・予約データは置かない。データはApps Scriptから表示時に取得する。

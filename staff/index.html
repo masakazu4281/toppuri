@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>TOPPURI</title>
+<style>body{margin:0;background:#f4f2ee;color:#6b6760;font:13px/1.7 'Hiragino Sans',sans-serif}
+.w{max-width:640px;margin:0 auto;padding:80px 22px;text-align:center;letter-spacing:.08em}</style>
+</head><body><div class="w" id="m">読み込み中…</div>
+<script>
+// 使い方: index.html?p=cal#k=<Apps ScriptのデプロイID>  （p= cal / today / event / manual）
+(function(){
+  var q=new URLSearchParams(location.search), h=new URLSearchParams(location.hash.slice(1));
+  var p=q.get('p')||'cal', k=h.get('k');
+  if(!k){document.getElementById('m').textContent='リンクが正しくありません。メニューから開き直してください。';return;}
+  var u='https://script.google.com/macros/s/'+encodeURIComponent(k)+'/exec?raw=1&p='+encodeURIComponent(p)+'&t='+Date.now();
+  fetch(u).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
+    document.open();document.write(t);document.close();
+  }).catch(function(){document.getElementById('m').textContent='読み込めませんでした。電波の良い所で開き直してください。';});
+})();
+</script></body></html>
