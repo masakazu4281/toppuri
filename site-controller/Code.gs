@@ -5,7 +5,8 @@
  * - スタッフLINE「宿泊予約確認」へ即時通知（Messaging API broadcast）
  * - Claude は doGet(?api=queue) で反映待ちを読み、反映後 ?api=done で消す
  * - Airbnb/Vrbo 用に ?ics=<部屋キー> で空き状況カレンダーを公開
- * 設定はスクリプトプロパティ: SHEET_ID, LINE_TOKEN, API_KEY
+ * - お客様メール・OTAメッセージの問い合わせ通知（ボタンで担当・対応済み）、LINEからの質問・指示の受付（doPost）
+ * 設定はスクリプトプロパティ: SHEET_ID, LINE_TOKEN, API_KEY, WEBHOOK_KEY, REMIND_ON(1で再通知), SHARE_TAKE(0で担当の全員共有を止める)
  */
 
 var TOTAL = 2;
@@ -246,6 +247,8 @@ function doGet(e) {
     lineBroadcast_(String(p.text || '').slice(0, 1000));
     return json_({ ok: true });
   }
+  var r2 = inqApi_(p);
+  if (r2) return r2;
   if (p.api === 'inventory') {
     return json_({ now: now_(), rows: sheet_('在庫', H_INV).getDataRange().getValues().slice(1).map(function (r) { return [fmtCell_(r[0]), r[1], r[3], r[4], r[5]]; }) });
   }
@@ -310,4 +313,248 @@ function migrateSeed() {
     ss.deleteSheet(sh);
   });
   rebuildInventory();
+}
+
+// =====================================================================
+// お客様問い合わせ通知（メール・OTAメッセージ）と LINE からの質問・指示
+// =====================================================================
+var H_INQ = ['番号', '登録日時', '種類', '差出人', '件名', '要約', '期限', '急ぎ度', '状態', '担当', '対応日時', '最終通知', '通知回数', '期限前通知', '元メールID', 'メモ'];
+var H_STAFF = ['userId', '表示名', '役割', '登録日時', '最終利用'];
+var H_CMD = ['番号', '受付日時', 'userId', '表示名', '役割', '種類', '内容', '状態', '結果', '処理日時'];
+var OPS_RE = /在庫|料金|価格|値段|値上げ|値下げ|売り止め|売止|販売停止|手仕舞|閉め|開け|開放|増室|減室|OTA|じゃらん|楽天|Booking|ブッキング|Expedia|エクスペディア|Agoda|アゴダ|Trip|CHILLNN|チルン|Airbnb|プラン|掲載/i;
+
+function lineApi_(path, body, method) {
+  var token = prop_('LINE_TOKEN');
+  if (!token) return { code: 0, text: 'no token' };
+  var opt = { method: method || 'post', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token } };
+  if (body) { opt.contentType = 'application/json'; opt.payload = JSON.stringify(body); }
+  var res = UrlFetchApp.fetch('https://api.line.me/v2/bot/' + path, opt);
+  return { code: res.getResponseCode(), text: res.getContentText() };
+}
+function reply_(token, messages) {
+  if (!token) return;
+  var r = lineApi_('message/reply', { replyToken: token, messages: [].concat(messages).map(function (m) { return typeof m === 'string' ? { type: 'text', text: m.slice(0, 4900) } : m; }) });
+  if (r.code !== 200) log_('LINE返信失敗', r.code + ' ' + r.text.slice(0, 120));
+}
+function push_(to, text) {
+  var r = lineApi_('message/push', { to: to, messages: [{ type: 'text', text: String(text).slice(0, 4900) }] });
+  log_('LINE個別', r.code + ' ' + String(text).slice(0, 60));
+  return r.code;
+}
+function broadcastMsgs_(messages, note) {
+  var r = lineApi_('message/broadcast', { messages: messages });
+  log_('LINE', r.code + ' ' + (note || '').slice(0, 80));
+  return r.code;
+}
+
+// ---- 問い合わせの登録と通知 ----
+function inqFlex_(row, head) {
+  var id = row[0], lines = [
+    { type: 'text', text: head + '  #' + id, weight: 'bold', size: 'md', wrap: true },
+    { type: 'text', text: '急ぎ度：' + (row[7] || '中') + (row[6] ? '　期限：' + row[6] : ''), size: 'sm', color: row[7] === '高' ? '#c0392b' : '#6b6760', wrap: true },
+    { type: 'separator', margin: 'md' },
+    { type: 'text', text: '差出人：' + row[3], size: 'sm', wrap: true, margin: 'md' },
+    { type: 'text', text: '種類：' + row[2] + (row[4] ? '／件名：' + row[4] : ''), size: 'xs', color: '#6b6760', wrap: true },
+    { type: 'text', text: String(row[5]).slice(0, 1500), size: 'sm', wrap: true, margin: 'md' }
+  ];
+  if (row[9]) lines.push({ type: 'text', text: '担当：' + row[9] + '（' + row[8] + '）', size: 'sm', color: '#2f6f8f', wrap: true, margin: 'md' });
+  return {
+    type: 'flex', altText: (head + ' #' + id + ' ' + row[3] + '：' + String(row[5])).slice(0, 380),
+    contents: { type: 'bubble', body: { type: 'box', layout: 'vertical', spacing: 'xs', contents: lines },
+      footer: { type: 'box', layout: 'horizontal', spacing: 'sm', contents: [
+        { type: 'button', style: 'primary', color: '#2f6f8f', height: 'sm', action: { type: 'postback', label: '対応します', data: 'inq=take&id=' + id, displayText: '#' + id + ' 対応します' } },
+        { type: 'button', style: 'secondary', height: 'sm', action: { type: 'postback', label: '対応済み', data: 'inq=done&id=' + id, displayText: '#' + id + ' 対応済み' } }
+      ] } }
+  };
+}
+function inqFind_(id) {
+  var sh = sheet_('問い合わせ', H_INQ), v = sh.getDataRange().getValues();
+  for (var i = 1; i < v.length; i++) if (String(v[i][0]) === String(id)) return { sh: sh, row: i + 1, v: v[i] };
+  return null;
+}
+function inqAdd_(p) {
+  var sh = sheet_('問い合わせ', H_INQ), v = sh.getDataRange().getValues();
+  if (p.mid) for (var i = 1; i < v.length; i++) if (String(v[i][14]) === String(p.mid)) return { ok: true, dup: true, id: v[i][0] };
+  var id = 1; for (var j = 1; j < v.length; j++) id = Math.max(id, (Number(v[j][0]) || 0) + 1);
+  var row = [id, now_(), p.src || 'メール', p.from || '', p.subject || '', p.summary || '', p.deadline || '', p.urgency || '中', '未対応', '', '', now_(), 1, '', p.mid || '', p.memo || ''];
+  sh.appendRow(row);
+  var code = p.silent === '1' ? 0 : broadcastMsgs_([inqFlex_(row, '【お客様からの連絡】')], '問い合わせ#' + id + ' ' + row[3]);
+  return { ok: true, id: id, line: code };
+}
+function inqSet_(id, status, who, memo) {
+  var f = inqFind_(id);
+  if (!f) return null;
+  var v = f.v;
+  if (status === '対応済み' || v[8] !== '対応済み') {
+    f.sh.getRange(f.row, 9, 1, 3).setValues([[status, who || v[9], now_()]]);
+    if (memo) f.sh.getRange(f.row, 16).setValue(memo);
+  }
+  return inqFind_(id).v;
+}
+
+// ---- 再通知（T2）: REMIND_ON=1 のときだけ動く（通数節約のため初期値は停止） ----
+function remindInquiries() {
+  if (prop_('REMIND_ON') !== '1') return;
+  var sh = sheet_('問い合わせ', H_INQ), v = sh.getDataRange().getValues(), now = new Date();
+  var h = +Utilities.formatDate(now, 'Asia/Tokyo', 'H'), quiet = h >= 22 || h < 7;
+  for (var i = 1; i < v.length; i++) {
+    var r = v[i]; if (r[8] === '対応済み') continue;
+    // 期限の30分前リマインド（担当が決まっていても送る）
+    if (r[6] && !r[13]) {
+      var dl = parseJst_(r[6]);
+      if (dl && dl - now <= 30 * 60000 && dl - now > -60 * 60000 && !quiet) {
+        broadcastMsgs_([inqFlex_(r, '【まもなく期限】')], '期限前#' + r[0]); sh.getRange(i + 1, 14).setValue(now_()); continue;
+      }
+    }
+    if (r[8] !== '未対応' || quiet) continue;
+    var last = parseJst_(fmtTime_(r[11])), n = Number(r[12]) || 1;
+    var wait = n <= 1 ? 30 : 60;
+    if (h === 7 && last && Utilities.formatDate(last, 'Asia/Tokyo', 'yyyy-MM-dd') !== Utilities.formatDate(now, 'Asia/Tokyo', 'yyyy-MM-dd')) wait = 0; // 朝7時に夜間分をまとめて
+    if (last && (now - last) / 60000 >= wait) {
+      broadcastMsgs_([inqFlex_(r, '【未対応・再通知' + n + '回目】')], '再通知#' + r[0]);
+      sh.getRange(i + 1, 12, 1, 2).setValues([[now_(), n + 1]]);
+    }
+  }
+}
+function fmtTime_(v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Tokyo', 'yyyy-MM-dd HH:mm') : String(v || ''); }
+function parseJst_(s) {
+  var m = String(s).match(/(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
+  if (!m) return null;
+  return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], (+(m[4] || 9)) - 9, +(m[5] || 0)));
+}
+
+// ---- スタッフ名簿 ----
+function staffOf_(userId) {
+  var sh = sheet_('スタッフ', H_STAFF), v = sh.getDataRange().getValues();
+  for (var i = 1; i < v.length; i++) if (v[i][0] === userId) { sh.getRange(i + 1, 5).setValue(now_()); return { name: v[i][1], role: v[i][2] }; }
+  var name = '';
+  var pr = lineApi_('profile/' + userId, null, 'get');
+  if (pr.code === 200) name = JSON.parse(pr.text).displayName || '';
+  sh.appendRow([userId, name, 'スタッフ', now_(), now_()]);
+  return { name: name, role: 'スタッフ' };
+}
+
+// ---- 空室の即答（C2） ----
+function parseDates_(t) {
+  t = String(t).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[／]/g, '/').replace(/[〜～]/g, '-');
+  var today = fmt_(new Date()), y0 = +today.slice(0, 4), m0 = +today.slice(5, 7);
+  var re = /(?:(\d{4})[\/年])?(\d{1,2})[\/月](\d{1,2})日?/g, m, ds = [];
+  while ((m = re.exec(t))) {
+    var y = m[1] ? +m[1] : (+m[2] < m0 ? y0 + 1 : y0);
+    ds.push(y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2));
+  }
+  if (!ds.length) { if (/今日|本日/.test(t)) ds.push(today); else if (/明日/.test(t)) ds.push(addDays_(today, 1)); }
+  if (!ds.length) return [];
+  var start = ds[0], end = ds[0];
+  var nm = t.match(/(\d+)\s*泊/);
+  if (ds.length >= 2 && ds[1] > ds[0]) end = addDays_(ds[1], -1);           // 12/20-12/22 = 20,21泊
+  else if (/\d-\s*(\d{1,2})日?/.test(t) && ds.length === 1) {               // 12/20-22
+    var d2 = +t.match(/\d-\s*(\d{1,2})日?/)[1]; var e = start.slice(0, 8) + ('0' + d2).slice(-2); if (e > start) end = addDays_(e, -1);
+  }
+  if (nm) end = addDays_(start, +nm[1] - 1);
+  var out = []; for (var d = start; d <= end && out.length < 14; d = addDays_(d, 1)) out.push(d);
+  return out;
+}
+function availText_(dates) {
+  var inv = {}; sheet_('在庫', H_INV).getDataRange().getValues().slice(1).forEach(function (r) { inv[fmtCell_(r[0]) + '|' + r[1]] = r; });
+  var wd = ['日', '月', '火', '水', '木', '金', '土'];
+  var lines = dates.map(function (d) {
+    var w = wd[new Date(d + 'T00:00:00+09:00').getUTCDay()];
+    return (+d.slice(5, 7)) + '/' + (+d.slice(8)) + '（' + w + '） ' + TYPES.map(function (t) {
+      var r = inv[d + '|' + t]; var rest = r ? Number(r[4]) : TOTAL; return t + (rest > 0 ? ' 空' + rest : ' 満');
+    }).join('／');
+  });
+  return '【空室】（各タイプ' + TOTAL + '棟、泊まる日ごと）\n' + lines.join('\n') + '\n\n台帳の数字です（各OTAの予約はClaudeが随時反映）。';
+}
+
+// ---- LINE の受け口（Webhook） ----
+function doPost(e) {
+  if (!e || (e.parameter || {}).wk !== prop_('WEBHOOK_KEY')) return ContentService.createTextOutput('ng');
+  var body = {}; try { body = JSON.parse(e.postData.contents); } catch (x) { }
+  (body.events || []).forEach(function (ev) {
+    try { handleEvent_(ev); } catch (err) { log_('Webhookエラー', String(err).slice(0, 200)); }
+  });
+  return ContentService.createTextOutput('ok');
+}
+function handleEvent_(ev) {
+  var uid = ev.source && ev.source.userId;
+  if (!uid || (ev.source.type && ev.source.type !== 'user')) return;
+  if (ev.type === 'follow') { staffOf_(uid); reply_(ev.replyToken, '登録しました。予約やお客様からの連絡をここでお知らせします。\n空室は「12/20空いてる？」のように送るとすぐ答えます。'); return; }
+  var me = staffOf_(uid), who = me.name || 'スタッフ';
+  if (ev.type === 'postback') {
+    var q = {}; String(ev.postback.data).split('&').forEach(function (kv) { var a = kv.split('='); q[a[0]] = decodeURIComponent(a[1] || ''); });
+    if (q.inq) return inqAction_(ev.replyToken, q.inq === 'done' ? '対応済み' : '対応中', q.id, who);
+    return;
+  }
+  if (ev.type !== 'message' || ev.message.type !== 'text') return;
+  var t = String(ev.message.text).trim();
+  var m = t.match(/^#?\s*(\d+)\s*(対応します|対応中|担当|対応済み?|済み?|完了)$/) || t.match(/^(対応します|対応済み?|完了)\s*#?\s*(\d+)$/);
+  if (m) {
+    var id = /^\d/.test(m[1]) ? m[1] : m[2], word = /^\d/.test(m[1]) ? m[2] : m[1];
+    return inqAction_(ev.replyToken, /済|完了/.test(word) ? '対応済み' : '対応中', id, who);
+  }
+  if (/^(未対応|問い合わせ)(一覧)?$/.test(t)) return reply_(ev.replyToken, openInqText_());
+  var dates = parseDates_(t);
+  if (dates.length && /空|あい|満|残/.test(t) && !OPS_RE.test(t)) return reply_(ev.replyToken, availText_(dates));
+  // それ以外は Claude への指示・質問として保存（10分ごとの回で実行し、結果を個別に返す）
+  var kind = OPS_RE.test(t) && /変|して|にする|下げ|上げ|止め|閉め|開け|増や|減ら|出して|載せ/.test(t) ? '操作' : '質問';
+  if (kind === '操作' && me.role !== 'オーナー') return reply_(ev.replyToken, '在庫・料金・OTAの変更はオーナーだけが指示できます。オーナーに伝えてください。');
+  var sh = sheet_('指示', H_CMD), v = sh.getDataRange().getValues(), id2 = 1;
+  for (var i = 1; i < v.length; i++) id2 = Math.max(id2, (Number(v[i][0]) || 0) + 1);
+  sh.appendRow([id2, now_(), uid, who, me.role, kind, t, '待ち', '', '']);
+  reply_(ev.replyToken, '受け付けました（指示' + id2 + '）。10分以内にClaudeが対応して、ここに返信します。');
+}
+function inqAction_(token, status, id, who) {
+  var f = inqFind_(id);
+  if (!f) return reply_(token, '#' + id + ' の問い合わせが見つかりません。');
+  if (f.v[8] === '対応済み') return reply_(token, '#' + id + ' は ' + f.v[9] + ' さんが対応済みにしています。');
+  if (status === '対応中' && f.v[8] === '対応中' && f.v[9] && f.v[9] !== who) return reply_(token, '#' + id + ' はすでに ' + f.v[9] + ' さんが対応中です。');
+  var row = inqSet_(id, status, who);
+  reply_(token, '#' + id + '（' + row[3] + '）を「' + status + '」にしました。' + (status === '対応中' ? '終わったら「対応済み」を押してください。' : 'ありがとうございます。'));
+  if (status === '対応中' && prop_('SHARE_TAKE') !== '0') broadcastMsgs_([{ type: 'text', text: '#' + id + '（' + row[3] + '）は ' + who + ' さんが対応します。' }], '担当共有#' + id);
+}
+function openInqText_() {
+  var v = sheet_('問い合わせ', H_INQ).getDataRange().getValues().slice(1).filter(function (r) { return r[8] !== '対応済み'; });
+  if (!v.length) return '未対応の問い合わせはありません。';
+  return '【対応が終わっていない問い合わせ】\n' + v.map(function (r) { return '#' + r[0] + ' ' + r[8] + (r[9] ? '（' + r[9] + '）' : '') + ' ' + r[3] + '：' + String(r[5]).slice(0, 60) + (r[6] ? '　期限 ' + r[6] : ''); }).join('\n');
+}
+
+// ---- Claude 用の受け口（doGet から呼ぶ） ----
+function inqApi_(p) {
+  if (p.api === 'inq_add') return json_(inqAdd_(p));          // &src=&from=&subject=&summary=&deadline=YYYY-MM-DD HH:mm&urgency=高|中|低&mid=
+  if (p.api === 'inq_list') return json_({ now: now_(), rows: sheet_('問い合わせ', H_INQ).getDataRange().getValues().slice(1).filter(function (r) { return p.all || r[8] !== '対応済み'; }).map(function (r) { return { id: r[0], at: fmtTime_(r[1]), src: r[2], from: r[3], summary: r[5], deadline: r[6], urgency: r[7], status: r[8], who: r[9], mid: r[14] }; }) });
+  if (p.api === 'inq_set') return json_({ ok: !!inqSet_(p.id, p.status || '対応済み', p.who || 'Claude', p.memo) });
+  if (p.api === 'cmd_list') {
+    var v = sheet_('指示', H_CMD).getDataRange().getValues(), out = [];
+    for (var i = 1; i < v.length; i++) if (v[i][7] === '待ち' || v[i][7] === '処理中') out.push({ id: v[i][0], at: fmtTime_(v[i][1]), name: v[i][3], role: v[i][4], kind: v[i][5], text: v[i][6], status: v[i][7] });
+    return json_({ now: now_(), cmds: out });
+  }
+  if (p.api === 'cmd_set') {   // &id=&status=処理中|完了|保留&result=（完了・保留は依頼者へLINEで個別返信）
+    var sh = sheet_('指示', H_CMD), w = sh.getDataRange().getValues();
+    for (var j = 1; j < w.length; j++) if (String(w[j][0]) === String(p.id)) {
+      sh.getRange(j + 1, 8, 1, 3).setValues([[p.status || '完了', p.result || '', now_()]]);
+      var code = (p.status !== '処理中' && p.result) ? push_(w[j][2], '【指示' + p.id + 'の結果】\n' + p.result) : 0;
+      return json_({ ok: true, line: code });
+    }
+    return json_({ error: 'id' });
+  }
+  if (p.api === 'staff') return json_({ rows: sheet_('スタッフ', H_STAFF).getDataRange().getValues().slice(1).map(function (r) { return { userId: r[0], name: r[1], role: r[2], last: fmtTime_(r[4]) }; }) });
+  if (p.api === 'staff_role') {   // &userId=&role=オーナー|スタッフ
+    var s2 = sheet_('スタッフ', H_STAFF), x = s2.getDataRange().getValues();
+    for (var k = 1; k < x.length; k++) if (x[k][0] === p.userId) { s2.getRange(k + 1, 3).setValue(p.role); return json_({ ok: true }); }
+    return json_({ error: 'userId' });
+  }
+  if (p.api === 'avail') return json_({ text: availText_(parseDates_(p.q || '')) });
+  return null;
+}
+
+// 初回だけ（手動実行）: 問い合わせ・スタッフ・指示タブ、WEBHOOK_KEY、再通知トリガー（10分ごと）を用意する。既存のトリガーは消さない
+function setupInquiry() {
+  sheet_('問い合わせ', H_INQ); sheet_('スタッフ', H_STAFF); sheet_('指示', H_CMD);
+  var P = PropertiesService.getScriptProperties();
+  if (!P.getProperty('WEBHOOK_KEY')) P.setProperty('WEBHOOK_KEY', Utilities.getUuid().replace(/-/g, ''));
+  if (P.getProperty('REMIND_ON') === null) P.setProperty('REMIND_ON', '0');
+  if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'remindInquiries'; }))
+    ScriptApp.newTrigger('remindInquiries').timeBased().everyMinutes(10).create();
+  log_('設定', '問い合わせ通知・LINE受付を用意（再通知は REMIND_ON=' + P.getProperty('REMIND_ON') + '）');
 }
