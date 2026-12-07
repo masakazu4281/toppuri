@@ -558,3 +558,13 @@ function setupInquiry() {
     ScriptApp.newTrigger('remindInquiries').timeBased().everyMinutes(10).create();
   log_('設定', '問い合わせ通知・LINE受付を用意（再通知は REMIND_ON=' + P.getProperty('REMIND_ON') + '）');
 }
+
+// 手動実行: LINE の Webhook URL をこのウェブアプリ（?wk=WEBHOOK_KEY 付き）に設定し、疎通テストする
+var WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzIwsSBNHHjntLYSWEy4Fj5Gt9j9CjSwhP8b2VJ52bCtYIz9LAppGGi18N86MB0Dm_E/exec';
+function setLineWebhook() {
+  var url = WEBAPP_URL + '?wk=' + prop_('WEBHOOK_KEY');
+  var a = lineApi_('channel/webhook/endpoint', { endpoint: url }, 'put');
+  var b = lineApi_('channel/webhook/test', { endpoint: url });
+  var c = lineApi_('channel/webhook/endpoint', null, 'get');
+  log_('設定', 'Webhook設定 ' + a.code + ' / テスト ' + b.code + ' ' + b.text.slice(0, 150) + ' / 状態 ' + c.text.replace(/wk=\w+/, 'wk=***').slice(0, 200));
+}
