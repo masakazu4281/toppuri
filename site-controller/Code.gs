@@ -351,7 +351,7 @@ function broadcastMsgs_(messages, note) {
 function inqFlex_(row, head) {
   var id = row[0], lines = [
     { type: 'text', text: head + '  #' + id, weight: 'bold', size: 'md', wrap: true },
-    { type: 'text', text: '急ぎ度：' + (row[7] || '中') + (row[6] ? '　期限：' + row[6] : ''), size: 'sm', color: row[7] === '高' ? '#c0392b' : '#6b6760', wrap: true },
+    { type: 'text', text: '急ぎ度：' + (row[7] || '中') + (row[6] ? '　期限：' + fmtTime_(row[6]) : ''), size: 'sm', color: row[7] === '高' ? '#c0392b' : '#6b6760', wrap: true },
     { type: 'separator', margin: 'md' },
     { type: 'text', text: '差出人：' + row[3], size: 'sm', wrap: true, margin: 'md' },
     { type: 'text', text: '種類：' + row[2] + (row[4] ? '／件名：' + row[4] : ''), size: 'xs', color: '#6b6760', wrap: true },
@@ -401,7 +401,7 @@ function remindInquiries() {
     var r = v[i]; if (r[8] === '対応済み') continue;
     // 期限の30分前リマインド（担当が決まっていても送る）
     if (r[6] && !r[13]) {
-      var dl = parseJst_(r[6]);
+      var dl = parseJst_(fmtTime_(r[6]));
       if (dl && dl - now <= 30 * 60000 && dl - now > -60 * 60000 && !quiet) {
         broadcastMsgs_([inqFlex_(r, '【まもなく期限】')], '期限前#' + r[0]); sh.getRange(i + 1, 14).setValue(now_()); continue;
       }
@@ -416,7 +416,9 @@ function remindInquiries() {
     }
   }
 }
-function fmtTime_(v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Tokyo', 'yyyy-MM-dd HH:mm') : String(v || ''); }
+// シートは文字列の日時を自動で日付に変えて「シートのタイムゾーン」で解釈するので、同じタイムゾーンで戻す
+var SS_TZ_;
+function fmtTime_(v) { if (!(v instanceof Date)) return String(v || ''); SS_TZ_ = SS_TZ_ || ss_().getSpreadsheetTimeZone(); return Utilities.formatDate(v, SS_TZ_, 'yyyy-MM-dd HH:mm'); }
 function parseJst_(s) {
   var m = String(s).match(/(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
   if (!m) return null;
@@ -516,13 +518,13 @@ function inqAction_(token, status, id, who) {
 function openInqText_() {
   var v = sheet_('問い合わせ', H_INQ).getDataRange().getValues().slice(1).filter(function (r) { return r[8] !== '対応済み'; });
   if (!v.length) return '未対応の問い合わせはありません。';
-  return '【対応が終わっていない問い合わせ】\n' + v.map(function (r) { return '#' + r[0] + ' ' + r[8] + (r[9] ? '（' + r[9] + '）' : '') + ' ' + r[3] + '：' + String(r[5]).slice(0, 60) + (r[6] ? '　期限 ' + r[6] : ''); }).join('\n');
+  return '【対応が終わっていない問い合わせ】\n' + v.map(function (r) { return '#' + r[0] + ' ' + r[8] + (r[9] ? '（' + r[9] + '）' : '') + ' ' + r[3] + '：' + String(r[5]).slice(0, 60) + (r[6] ? '　期限 ' + fmtTime_(r[6]) : ''); }).join('\n');
 }
 
 // ---- Claude 用の受け口（doGet から呼ぶ） ----
 function inqApi_(p) {
   if (p.api === 'inq_add') return json_(inqAdd_(p));          // &src=&from=&subject=&summary=&deadline=YYYY-MM-DD HH:mm&urgency=高|中|低&mid=
-  if (p.api === 'inq_list') return json_({ now: now_(), rows: sheet_('問い合わせ', H_INQ).getDataRange().getValues().slice(1).filter(function (r) { return p.all || r[8] !== '対応済み'; }).map(function (r) { return { id: r[0], at: fmtTime_(r[1]), src: r[2], from: r[3], summary: r[5], deadline: r[6], urgency: r[7], status: r[8], who: r[9], mid: r[14] }; }) });
+  if (p.api === 'inq_list') return json_({ now: now_(), rows: sheet_('問い合わせ', H_INQ).getDataRange().getValues().slice(1).filter(function (r) { return p.all || r[8] !== '対応済み'; }).map(function (r) { return { id: r[0], at: fmtTime_(r[1]), src: r[2], from: r[3], summary: r[5], deadline: fmtTime_(r[6]), urgency: r[7], status: r[8], who: r[9], mid: r[14] }; }) });
   if (p.api === 'inq_set') return json_({ ok: !!inqSet_(p.id, p.status || '対応済み', p.who || 'Claude', p.memo) });
   if (p.api === 'cmd_list') {
     var v = sheet_('指示', H_CMD).getDataRange().getValues(), out = [];
