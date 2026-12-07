@@ -150,6 +150,10 @@ function processMail() {
           if (/テスト|送信先設定|認証/.test(m.getSubject())) { seen[mid] = true; return; }
           if (r.in && r.in < addDays_(fmt_(new Date()), -3)) { seen[mid] = true; log_('過去日のため無視', src.ch + ' ' + m.getSubject()); return; }
           if (!r.id || !r.type || !r.in) { th.addLabel(err); log_('読めない', src.ch + ' ' + m.getSubject()); return; }
+          // 同じ通知がGmail直送とinfo@転送の2通で届くので、同じ予約番号・同じ種類は1回だけ処理する
+          var dupKey = src.ch + '|' + r.id + '|' + r.kind + '|' + r.in + '|' + r.out;
+          if (seen[dupKey] || isDupRsv_(rsv, src.ch, r)) { seen[mid] = true; log_('重複通知を無視', src.ch + ' ' + r.id + ' ' + r.kind); return; }
+          seen[dupKey] = true;
           applyRsv_(rsv, src.ch, r, m);
           seen[mid] = true;
           for (var d = r.in; d < r.out; d = addDays_(d, 1)) touched[d + '|' + r.type] = true;
@@ -160,9 +164,19 @@ function processMail() {
     });
     if (Object.keys(touched).length) recompute_(Object.keys(touched), notes.join(' / '));
     if (notes.length) lineBroadcast_(notes.join('\n\n') + '\n\n他サイトの在庫はClaudeが数分以内に反映します。');
+    try { scanInquiryMail_(); } catch (e2) { log_('問い合わせ検知エラー', String(e2).slice(0, 200)); }
   } finally { lock.releaseLock(); }
 }
 
+function isDupRsv_(sh, ch, r) {
+  var rows = sh.getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) {
+    if (rows[i][0] !== ch || String(rows[i][1]) !== String(r.id)) continue;
+    if (r.kind === '予約' && rows[i][2] === '有効' && fmtCell_(rows[i][4]) === r.in && fmtCell_(rows[i][5]) === r.out) return true;
+    if (r.kind === 'キャンセル' && rows[i][2] === 'キャンセル通知' && fmtCell_(rows[i][4]) === r.in) return true;
+  }
+  return false;
+}
 function applyRsv_(sh, ch, r, m) {
   var rows = sh.getDataRange().getValues();
   if (r.kind === 'キャンセル') {
@@ -569,4 +583,32 @@ function setLineWebhook() {
   var b = lineApi_('channel/webhook/test', { endpoint: url });
   var c = lineApi_('channel/webhook/endpoint', null, 'get');
   log_('設定', 'Webhook設定 ' + a.code + ' / テスト ' + b.code + ' ' + b.text.slice(0, 150) + ' / 状態 ' + c.text.replace(/wk=\w+/, 'wk=***').slice(0, 200));
+}
+
+// ---- info@ から転送されたお客様メール・OTAメッセージを1分ごとに検知（M3）。INQ_MAIL_ON=1 のときだけ動く ----
+var LABEL_INQ = 'TOPPURI/問い合わせ確認済';
+var NOT_GUEST_FROM = /jalan\.net|recruit\.co\.jp|rakuten|booking\.com|expedia|agoda|trip\.com|ctrip|chillnn|airbnb|ikyu|yahoo|relux|onamae|gmo|google|youtube|line\.me|linecorp|lycorp|line-|amazon|apple\.com|facebook|instagram|meta|microsoft|mailer-daemon|postmaster|toppuri\.(jp|com)|xserver|paypal|stripe|square|docomo|softbank|kddi|notice|newsletter|magazine|marketing|no-?reply|do-?not-?reply/i;
+var OTA_FROM = /jalan|rakuten|booking\.com|expedia|agoda|trip\.com|ctrip|chillnn|airbnb|ikyu|yahoo/i;
+var OTA_MSG_SUBJ = /メッセージ|質問|問い合わせ|問合せ|お問合わせ|ゲストから|お客様から|message|inquiry|question/i;
+var SKIP_SUBJ = /認証|確認コード|パスコード|パスワード|セキュリティコード|ワンタイム|請求|領収|明細|メルマガ|ニュースレター|セミナー|ウェビナー|キャンペーン|広告|審査|契約|掲載開始|予約通知|キャンセル通知|変更通知|予約確認|新規予約|予約が入りました|verification|passcode|invoice|receipt|newsletter|webinar|reservation confirmed|new booking|cancellation/i;
+function scanInquiryMail_() {
+  if (prop_('INQ_MAIL_ON') !== '1') return;
+  var lab = GmailApp.getUserLabelByName(LABEL_INQ) || GmailApp.createLabel(LABEL_INQ);
+  var threads = GmailApp.search('(to:info@toppuri.jp OR cc:info@toppuri.jp OR deliveredto:info@toppuri.jp) newer_than:2d -label:' + LABEL_INQ.replace('/', '-'), 0, 20);
+  threads.forEach(function (th) {
+    th.getMessages().forEach(function (m) {
+      if (m.getDate() < new Date(Date.now() - 2 * 86400000)) return;
+      var from = m.getFrom(), subj = m.getSubject() || '', addr = (from.match(/<([^>]+)>/) || [, from])[1];
+      var isOta = OTA_FROM.test(addr) && OTA_MSG_SUBJ.test(subj) && !/予約通知|キャンセル通知/.test(subj);
+      if (!isOta && (NOT_GUEST_FROM.test(addr) || SKIP_SUBJ.test(subj))) return;
+      var body = String(m.getPlainBody() || '');
+      body = body.split(/\n.*(?:のメール:|wrote:|-----Original Message|―――+|^>)/m)[0];
+      body = body.replace(/^>.*$/mg, '').replace(/[ \t\u3000]+/g, ' ').replace(/\n{2,}/g, '\n').trim();
+      var name = from.replace(/<[^>]+>/, '').replace(/"/g, '').trim() || addr;
+      var urg = /今日|本日|明日|至急|急ぎ|大至急|クレーム|苦情|怪我|けが|体調|事故|到着.*遅|迷って|today|urgent/i.test(subj + body) ? '高' : (/忘れ|キャンセル|変更|予約したい|空いて|空き|料金|見積|相談/.test(subj + body) ? '中' : '中');
+      inqAdd_({ src: isOta ? 'OTAメッセージ（' + (addr.split('@')[1] || '') + '）' : 'メール（info@）', from: name + '様 <' + addr + '>', subject: subj,
+        summary: body.slice(0, 400) + (body.length > 400 ? '…' : ''), deadline: '', urgency: urg, mid: 'gm-' + m.getId() });
+    });
+    th.addLabel(lab);
+  });
 }
