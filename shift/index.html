@@ -22,6 +22,7 @@ header{display:flex;align-items:flex-end;justify-content:space-between;padding:2
 .mon button{appearance:none;background:none;border:1px solid var(--line);border-radius:999px;width:44px;height:44px;font-family:var(--serif);font-size:18px;color:var(--ink)}
 .who{display:flex;align-items:baseline;justify-content:space-between;padding:6px 0 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--sub)}
 .who b{font-family:var(--mincho);font-weight:600;font-size:16px;color:var(--ink);letter-spacing:.06em;margin-left:10px}
+.unadmin{display:block;margin:28px 0 0}.unadmin[hidden]{display:none}
 .link{background:none;border:0;padding:0;color:var(--sub);font-size:12px;letter-spacing:.08em;border-bottom:1px solid var(--line);font-family:var(--sans)}
 .sum{display:flex;gap:22px;padding:14px 0;border-bottom:1px solid var(--line);font-size:12px;color:var(--sub);letter-spacing:.06em}
 .sum span em{font-style:normal;font-family:var(--serif);font-size:20px;color:var(--ink);margin:0 3px 0 6px}
@@ -106,6 +107,7 @@ h2 span{font-family:var(--serif);font-weight:400;font-size:11px;color:var(--sub)
     <h2>変更履歴<span>HISTORY</span></h2>
     <ul class="hist" id="hist"></ul>
     <p class="note" id="note"></p>
+    <button class="link unadmin" id="unadmin" hidden>名前を選び直す</button>
   </main>
 </div>
 <div class="ov" id="ov" hidden><div class="wrap">
@@ -125,7 +127,8 @@ h2 span{font-family:var(--serif);font-weight:400;font-size:11px;color:var(--sub)
 const $ = id => document.getElementById(id);
 const W = ['日','月','火','水','木','金','土'];
 const q = new URLSearchParams(location.search);
-const ADMIN = q.has('admin');
+let ADMIN = q.has('admin');
+try { if (localStorage.getItem('tc_admin') === '1') ADMIN = true; } catch (e) {}
 let API = '', NAME = null, DATA = null, MONTH = null, CUR = null, EDIT = null;
 (function () {
   const id = location.hash.replace(/^#/, '');
@@ -154,12 +157,13 @@ function load() {
 function render() {
   if (!ADMIN && (!NAME || DATA.staff.indexOf(NAME) < 0)) {
     $('main').hidden = true; $('pick').hidden = false;
-    $('names').innerHTML = '<option value="">選んでください</option>' + DATA.staff.map(s => `<option>${esc(s)}</option>`).join('');
+    $('names').innerHTML = '<option value="">選んでください</option>' + DATA.staff.map(s => `<option>${esc(s)}</option>`).join('') + '<option value="__admin">管理者（全員のシフトを編集）</option>';
     return;
   }
   $('pick').hidden = true; $('main').hidden = false;
+  $('change').hidden = ADMIN; $('unadmin').hidden = !ADMIN;
   if (ADMIN) { $('kind').textContent = 'SHIFT · ADMIN'; $('who').textContent = '管理者'; }
-  else $('who').textContent = NAME;
+  else { $('kind').textContent = 'SHIFT'; $('who').textContent = NAME; }
   const [y, m] = DATA.month.split('-');
   $('monT').innerHTML = `${y}年<em>${+m}</em>月`;
   const mine = DATA.shifts.filter(s => s.name === NAME).length;
@@ -242,7 +246,10 @@ function del(id) {
     .catch(e => { $('fMsg').textContent = e.message || '取り消せませんでした'; });
 }
 $('ovX').onclick = () => { $('ov').hidden = true; };
-$('save').onclick = () => { const v = $('names').value; if (!v) return; NAME = v; try { localStorage.setItem('tc_name', v); } catch (e) {} render(); };
+$('unadmin').onclick = () => { ADMIN = false; NAME = null; try { localStorage.removeItem('tc_admin'); localStorage.removeItem('tc_name'); } catch (e) {} window.scrollTo(0, 0); render(); };
+$('save').onclick = () => { const v = $('names').value; if (!v) return;
+  if (v === '__admin') { ADMIN = true; try { localStorage.setItem('tc_admin', '1'); } catch (e) {} return render(); }
+  NAME = v; try { localStorage.setItem('tc_name', v); } catch (e) {} render(); };
 $('change').onclick = () => { if (ADMIN) return; NAME = null; try { localStorage.removeItem('tc_name'); } catch (e) {} render(); };
 const shiftMonth = n => { const [y, m] = MONTH.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); MONTH = `${d.getFullYear()}-${pad(d.getMonth()+1)}`; load(); };
 $('prev').onclick = () => shiftMonth(-1); $('next').onclick = () => shiftMonth(1);
