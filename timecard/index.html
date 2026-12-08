@@ -25,6 +25,22 @@ header{display:flex;align-items:flex-end;justify-content:space-between;padding:2
 .chip::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;border:1px solid var(--sub);margin-right:8px;vertical-align:1px}
 .chip.on{color:var(--sea)}.chip.on::before{background:var(--sea);border-color:var(--sea)}
 .chip.off::before{background:var(--ink);border-color:var(--ink)}.chip.off{color:var(--ink)}
+.duty{padding:22px 0 20px;border-bottom:1px solid var(--line)}
+.duty[hidden]{display:none}
+.duty-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.duty-h b{font-family:var(--mincho);font-weight:600;font-size:15px;letter-spacing:.14em}
+.duty-h b small{font-family:var(--serif);font-weight:400;font-size:11px;letter-spacing:.24em;color:var(--sub);margin-left:10px}
+.duty-h .cnt{font-family:var(--serif);font-size:26px;line-height:1;color:var(--sea);font-variant-numeric:lining-nums tabular-nums}
+.duty-h .cnt small{font-family:var(--sans);font-size:12px;color:var(--sub);margin-left:4px}
+.duty ul{list-style:none;margin:0;padding:0}
+.duty li{display:flex;align-items:baseline;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.duty li:last-child{border-bottom:0}
+.duty li b{font-family:var(--mincho);font-weight:600;font-size:17px;letter-spacing:.06em}
+.duty li b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--sea);margin-right:12px;vertical-align:3px}
+.duty li b.me::after{content:"あなた";font-family:var(--sans);font-weight:400;font-size:11px;letter-spacing:.1em;color:var(--sub);margin-left:10px}
+.duty li span{font-family:var(--serif);font-size:16px;color:var(--sub);font-variant-numeric:tabular-nums}
+.duty .none{display:block;color:var(--sub);font-size:13px;padding:6px 0}
+.duty .left{margin:8px 0 0;font-size:12px;color:var(--sub);line-height:1.8}
 .btns{display:grid;gap:12px;margin:4px 0 8px}
 .btn{appearance:none;border:1px solid var(--ink);background:transparent;color:var(--ink);border-radius:999px;height:74px;padding:0 28px;
  display:flex;align-items:center;justify-content:space-between;font-family:var(--mincho);font-size:24px;font-weight:600;letter-spacing:.3em;transition:background .15s,color .15s}
@@ -73,6 +89,11 @@ h2 span{font-family:var(--serif);font-weight:400;font-size:11px;color:var(--sub)
   <div class="date" id="date"></div>
   <div class="clock" id="clock">--:--</div>
 </section>
+<section class="duty" id="duty" hidden>
+  <div class="duty-h"><b>いま出勤中<small>ON DUTY</small></b><span class="cnt" id="dutyN">0<small>名</small></span></div>
+  <ul id="dutyList"></ul>
+  <p class="left" id="dutyLeft"></p>
+</section>
 <main>
   <div class="pick" id="pick" hidden>
     <h3>はじめに</h3>
@@ -113,6 +134,7 @@ const $ = id => document.getElementById(id);
 const call = (fn, arg) => GAS
   ? new Promise((ok, ng) => google.script.run.withSuccessHandler(ok).withFailureHandler(ng)[fn](arg))
   : (fn === 'getConfig' ? fetch(API + '?api=1').then(r => r.json())
+     : fn === 'getOnDuty' ? fetch(API + '?api=onduty').then(r => r.json())
      : fn === 'getToday' ? fetch(API + '?api=today&name=' + encodeURIComponent(arg)).then(r => r.json())
      : fetch(API, {method: 'POST', body: JSON.stringify(arg)}).then(r => r.json()));
 const W = ['日','月','火','水','木','金','土'];
@@ -124,8 +146,21 @@ let NAME = null, TODAY = [];
 try { NAME = localStorage.getItem('tc_name'); } catch (e) {}
 
 
+// いま出勤中の人（全員分）。1分ごとと打刻のあとに更新
+const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function renderDuty(d){
+  const w = d.working || [], l = d.left || [];
+  $('dutyN').innerHTML = w.length + '<small>名</small>';
+  $('dutyList').innerHTML = w.length ? w.map(p=>`<li><b class="${p.name===NAME?'me':''}">${esc(p.name)}</b><span>${p.since}〜</span></li>`).join('')
+    : '<li class="none">いま出勤中の人はいません</li>';
+  $('dutyLeft').textContent = l.length ? '本日退勤済み　' + l.map(p=>`${p.name} ${p.time}`).join('　') : '';
+  $('duty').hidden = false;
+}
+function loadDuty(){ call('getOnDuty').then(renderDuty).catch(()=>{}); }
+setInterval(loadDuty, 60000);
+
 function show(){ $('boot').hidden = true; $('pick').hidden = !!NAME; $('main').hidden = !NAME;
-  if (NAME) { $('who').textContent = NAME; loadToday(); } }
+  if (NAME) { $('who').textContent = NAME; loadToday(); } loadDuty(); }
 function render(){
   const last = TODAY[TODAY.length-1];
   const working = last && last.type === '出勤';
@@ -170,7 +205,7 @@ function punch(type){
       acc: p ? p.coords.accuracy : null, err: err || ''})
     .then(d => {
       if (!d.ok) { sheet(`<div class="lbl">ERROR</div><div class="ttl">記録できませんでした</div><div class="rule"></div><div class="sub">${d.error}</div><div class="row"><button class="solid" id="cl">閉じる</button></div>`); $('cl').onclick=closeOv; return; }
-      TODAY = d.today || TODAY; render();
+      TODAY = d.today || TODAY; render(); loadDuty();
       const good = d.judge === '宿内';
       const note = good ? `${NAME}さん、${type==='出勤'?'今日もよろしくお願いします。':'おつかれさまでした。'}` : d.judge === '範囲外' ? `宿から約${d.dist}m離れた場所での打刻です。<br><b>範囲外</b>として記録しました。`
         : '位置が取れなかったため<b>位置なし</b>で記録しました。<br>スマホの位置情報をオンにしてください。';
