@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>TOPPURI シフト表</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&family=Noto+Sans+JP:wght@400;500&family=Shippori+Mincho:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f4f2ee;--ink:#1d1d1d;--sub:#6b6760;--line:#d8d4cc;--sea:#2f6f8f;
+ --serif:"Lora",Georgia,serif;--mincho:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;--sans:"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--paper)}
+body{margin:0;font-family:var(--sans);color:var(--ink);font-size:15px;line-height:1.7;-webkit-font-smoothing:antialiased}
+.wrap{max-width:460px;margin:0 auto;padding:0 20px 48px}
+header{display:flex;align-items:flex-end;justify-content:space-between;padding:22px 0 14px;border-bottom:1px solid var(--ink)}
+.logo small{display:block;font-family:var(--mincho);font-size:10px;letter-spacing:.18em;color:var(--sub);line-height:1.2}
+.logo b{font-family:var(--serif);font-weight:400;font-size:22px;letter-spacing:.14em;line-height:1.2}
+.kind{font-family:var(--serif);font-size:11px;letter-spacing:.24em;color:var(--sub)}
+.mon{display:flex;align-items:center;justify-content:space-between;padding:22px 0 6px}
+.mon b{font-family:var(--mincho);font-weight:600;font-size:22px;letter-spacing:.1em}
+.mon b em{font-style:normal;font-family:var(--serif);font-weight:400;font-size:30px;margin:0 2px}
+.mon button{appearance:none;background:none;border:1px solid var(--line);border-radius:999px;width:44px;height:44px;font-family:var(--serif);font-size:18px;color:var(--ink)}
+.who{display:flex;align-items:baseline;justify-content:space-between;padding:6px 0 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--sub)}
+.who b{font-family:var(--mincho);font-weight:600;font-size:16px;color:var(--ink);letter-spacing:.06em;margin-left:10px}
+.link{background:none;border:0;padding:0;color:var(--sub);font-size:12px;letter-spacing:.08em;border-bottom:1px solid var(--line);font-family:var(--sans)}
+.sum{display:flex;gap:22px;padding:14px 0;border-bottom:1px solid var(--line);font-size:12px;color:var(--sub);letter-spacing:.06em}
+.sum span em{font-style:normal;font-family:var(--serif);font-size:20px;color:var(--ink);margin:0 3px 0 6px}
+.sum span.s em{color:var(--sea)}
+.days{list-style:none;margin:0;padding:0}
+.day{display:grid;grid-template-columns:46px 1fr auto;gap:0 12px;padding:14px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.day .d{font-family:var(--serif);font-size:24px;line-height:1.1;text-align:center;font-variant-numeric:lining-nums tabular-nums}
+.day .d small{display:block;font-family:var(--sans);font-size:11px;color:var(--sub);margin-top:3px}
+.day.sun .d small,.day.sat .d small{color:var(--ink);font-weight:500}
+.day.today .d{color:var(--paper);background:var(--ink);border-radius:8px;padding:4px 0 5px}
+.day.today .d small{color:#cfcac2}
+.day.past{opacity:.5}
+.bk{font-size:12px;color:var(--sub);letter-spacing:.04em}
+.bk b{font-family:var(--serif);font-weight:500;font-size:15px;color:var(--ink);margin:0 1px}
+.ppl{margin-top:3px;font-size:14px;line-height:1.6}
+.ppl span{display:inline-block;margin-right:14px;white-space:nowrap}
+.ppl span i{font-style:normal;font-family:var(--serif);font-size:13px;color:var(--sub);margin-left:5px;font-variant-numeric:tabular-nums}
+.ppl .none{color:var(--sub);font-size:12px}
+.nd{text-align:right;font-size:11px;color:var(--sub);white-space:nowrap;padding-top:2px}
+.nd b{display:block;font-family:var(--serif);font-weight:400;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+.nd.short b,.nd.short{color:var(--sea)}
+.nd.short b{font-family:var(--sans);font-weight:500;font-size:13px;letter-spacing:.04em}
+h2{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mincho);font-weight:500;font-size:14px;letter-spacing:.16em;margin:36px 0 4px;padding-bottom:8px;border-bottom:1px solid var(--ink)}
+h2 span{font-family:var(--serif);font-weight:400;font-size:11px;color:var(--sub);letter-spacing:.2em}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.6}
+.hist li .at{font-family:var(--serif);font-size:12px;color:var(--sub);margin-right:8px;font-variant-numeric:tabular-nums}
+.hist li .op{display:inline-block;min-width:34px;font-size:11px;letter-spacing:.1em;color:var(--sub);border:1px solid var(--line);border-radius:999px;text-align:center;margin-right:8px;line-height:18px}
+.hist li .op.c{border-color:var(--ink);color:var(--ink)}
+.hist li .det{display:block;color:var(--sub);font-size:12px;padding-left:2px}
+.note{margin:22px 0 0;font-size:11px;color:var(--sub);line-height:1.9;letter-spacing:.04em}
+.empty{color:var(--sub);font-size:13px;padding:10px 0}
+#boot{padding:60px 0;text-align:center;color:var(--sub);font-size:13px;letter-spacing:.08em}
+/* 日付の詳細・登録 */
+.ov{position:fixed;inset:0;background:var(--paper);z-index:9;overflow-y:auto;animation:f .18s ease}
+.ov[hidden]{display:none}@keyframes f{from{opacity:0}}
+.ov .wrap{padding-top:8px}
+.ovh{display:flex;justify-content:space-between;align-items:center;padding:16px 0 12px;border-bottom:1px solid var(--ink)}
+.ovh b{font-family:var(--mincho);font-weight:600;font-size:21px;letter-spacing:.08em}
+.ovh b em{font-style:normal;font-family:var(--serif);font-weight:400;font-size:26px;margin-right:2px}
+.close{appearance:none;background:none;border:1px solid var(--line);border-radius:999px;height:38px;padding:0 16px;font-size:12px;letter-spacing:.12em;color:var(--ink);font-family:var(--sans)}
+.dsum{padding:12px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--sub);line-height:1.9}
+.dsum b{font-family:var(--serif);font-weight:500;font-size:16px;color:var(--ink);margin:0 2px}
+.dsum .short{color:var(--sea);font-weight:500}
+.ent{padding:14px 0;border-bottom:1px solid var(--line)}
+.ent .r1{display:flex;justify-content:space-between;align-items:baseline}
+.ent .r1 b{font-family:var(--mincho);font-weight:600;font-size:17px;letter-spacing:.06em}
+.ent .r1 span{font-family:var(--serif);font-size:18px;font-variant-numeric:tabular-nums}
+.ent .memo{font-size:12px;color:var(--ink);margin-top:2px}
+.ent .stamp{font-size:11px;color:var(--sub);margin-top:4px;line-height:1.7;font-variant-numeric:tabular-nums}
+.ent .acts{margin-top:8px;display:flex;gap:16px}
+.form{margin-top:26px}
+.form h3{font-family:var(--mincho);font-weight:600;font-size:16px;letter-spacing:.1em;margin:0 0 12px}
+.lbl{display:block;font-size:11px;letter-spacing:.2em;color:var(--sub);margin:14px 0 2px}
+.form select,.form input{width:100%;font-family:var(--mincho);font-size:18px;padding:10px 2px;border:0;border-bottom:1px solid var(--ink);border-radius:0;background:transparent;color:var(--ink);appearance:none}
+.form input{font-family:var(--sans);font-size:15px}
+.two{display:grid;grid-template-columns:1fr 24px 1fr;align-items:end}
+.two i{font-style:normal;text-align:center;padding-bottom:12px;color:var(--sub)}
+.pre{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.pre button{appearance:none;background:none;border:1px solid var(--line);border-radius:999px;height:34px;padding:0 14px;font-family:var(--serif);font-size:13px;color:var(--ink)}
+.btn{appearance:none;width:100%;border:1px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:999px;height:62px;margin-top:24px;
+ font-family:var(--mincho);font-size:19px;font-weight:600;letter-spacing:.3em}
+.btn:disabled{opacity:.4}.btn:active{opacity:.75}
+.msg{min-height:1.4em;color:var(--sub);font-size:12px;margin:12px 0 0;line-height:1.8}
+.msg.ok{color:var(--sea)}
+.pick{padding-top:34px}.pick h3{font-family:var(--mincho);font-weight:600;font-size:20px;letter-spacing:.08em;margin:0 0 6px}
+.pick p{margin:0 0 22px;color:var(--sub);font-size:13px}
+.pick select{width:100%;font-family:var(--mincho);font-size:19px;padding:14px 4px;border:0;border-bottom:1px solid var(--ink);border-radius:0;background:transparent;color:var(--ink);margin:0 0 8px;appearance:none}
+</style></head>
+<body>
+<div class="wrap">
+  <header><div class="logo"><small>宮古島 トップリ</small><b>TOPPURI</b></div><div class="kind" id="kind">SHIFT</div></header>
+  <div id="boot">読み込み中…</div>
+  <section class="pick" id="pick" hidden>
+    <h3>あなたの名前を選んでください</h3>
+    <p>この端末に記憶します。次回からは選ぶ必要はありません。</p>
+    <select id="names"></select>
+    <button class="btn" id="save">はじめる</button>
+  </section>
+  <main id="main" hidden>
+    <div class="mon"><button id="prev" aria-label="前の月">‹</button><b id="monT"></b><button id="next" aria-label="次の月">›</button></div>
+    <div class="who"><span>操作する人<b id="who"></b></span><button class="link" id="change">名前を変える</button></div>
+    <div class="sum" id="sum"></div>
+    <ul class="days" id="days"></ul>
+    <h2>変更履歴<span>HISTORY</span></h2>
+    <ul class="hist" id="hist"></ul>
+    <p class="note" id="note"></p>
+  </main>
+</div>
+<div class="ov" id="ov" hidden><div class="wrap">
+  <div class="ovh"><b id="ovT"></b><button class="close" id="ovX">閉じる</button></div>
+  <div class="dsum" id="ovSum"></div>
+  <div id="ovList"></div>
+  <div class="form">
+    <h3 id="fT">シフトを登録</h3>
+    <label class="lbl" id="fNameL">名前</label><select id="fName"></select>
+    <div class="pre" id="fPre"></div>
+    <div class="two"><div><label class="lbl">開始</label><select id="fS"></select></div><i>–</i><div><label class="lbl">終了</label><select id="fE"></select></div></div>
+    <label class="lbl">メモ（任意）</label><input id="fM" maxlength="100" placeholder="例　清掃のみ／チェックイン対応">
+    <button class="btn" id="fGo">登録する</button>
+    <p class="msg" id="fMsg"></p>
+  </div>
+</div></div>
+<script>
+const $ = id => document.getElementById(id);
+const W = ['日','月','火','水','木','金','土'];
+const q = new URLSearchParams(location.search);
+const ADMIN = q.has('admin');
+let API = '', NAME = null, DATA = null, MONTH = null, CUR = null, EDIT = null;
+(function () {
+  const id = location.hash.replace(/^#/, '');
+  if (/^AKfy[\w-]{20,}$/.test(id)) { try { localStorage.setItem('tc_api', id); } catch (e) {} history.replaceState(null, '', location.pathname + location.search); }
+  let sid = null; try { sid = localStorage.getItem('tc_api'); } catch (e) {}
+  if (/^AKfy[\w-]{20,}$/.test(id)) sid = id;
+  if (sid) API = 'https://script.google.com/macros/s/' + sid + '/exec';
+  try { NAME = localStorage.getItem('tc_name'); } catch (e) {}
+})();
+const pad = n => String(n).padStart(2, '0');
+const today = (() => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; })();
+MONTH = q.get('m') || today.slice(0, 7);
+const md = s => { const d = new Date(s.slice(0,10) + 'T00:00:00'); return `${d.getMonth()+1}/${d.getDate()}（${W[d.getDay()]}）`; };
+const stampTxt = s => s ? s.slice(5).replace('-', '/').replace(/^0/, '').replace(/\/0/, '/') : '';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const call = (arg) => arg ? fetch(API, {method:'POST', body: JSON.stringify(arg)}).then(r => r.json())
+                        : fetch(API + '?api=shift&month=' + MONTH + '&t=' + Date.now()).then(r => r.json());
+
+let FIRST = true;
+function load() {
+  $('boot').hidden = false; $('boot').textContent = '読み込み中…';
+  return call().then(d => { DATA = d; $('boot').hidden = true; render();
+      if (FIRST && DATA.month === today.slice(0, 7)) { FIRST = false; const t = document.querySelector('.day.today'); if (t) setTimeout(() => window.scrollTo(0, t.offsetTop - 120), 50); } })
+    .catch(() => $('boot').textContent = API ? '読み込めませんでした。電波を確認して開き直してください' : 'LINEの「シフト表」ボタンから開いてください');
+}
+function render() {
+  if (!ADMIN && (!NAME || DATA.staff.indexOf(NAME) < 0)) {
+    $('main').hidden = true; $('pick').hidden = false;
+    $('names').innerHTML = '<option value="">選んでください</option>' + DATA.staff.map(s => `<option>${esc(s)}</option>`).join('');
+    return;
+  }
+  $('pick').hidden = true; $('main').hidden = false;
+  if (ADMIN) { $('kind').textContent = 'SHIFT · ADMIN'; $('who').textContent = '管理者'; }
+  else $('who').textContent = NAME;
+  const [y, m] = DATA.month.split('-');
+  $('monT').innerHTML = `${y}年<em>${+m}</em>月`;
+  const shortDays = DATA.days.filter(d => d.short > 0 && d.date >= today).length;
+  const mine = DATA.shifts.filter(s => s.name === NAME).length;
+  const nights = DATA.days.reduce((a, d) => a + d.stay, 0);
+  $('sum').innerHTML = `<span>宿泊<em>${nights}</em>組泊</span>` + (ADMIN ? '' : `<span>あなたの出勤<em>${mine}</em>日</span>`) +
+    `<span class="${shortDays ? 's' : ''}">人数不足<em>${shortDays}</em>日</span>`;
+  $('days').innerHTML = DATA.days.map(d => {
+    const dt = new Date(d.date + 'T00:00:00'), wd = dt.getDay();
+    const ppl = DATA.shifts.filter(s => s.date === d.date);
+    const cls = ['day', wd === 0 ? 'sun' : wd === 6 ? 'sat' : '', d.date === today ? 'today' : '', d.date < today ? 'past' : ''].join(' ');
+    const bk = (d.stay || d.in || d.out) ? `宿泊 <b>${d.stay}</b>組　IN <b>${d.in}</b>　OUT <b>${d.out}</b>` : 'お客様なし';
+    const pp = ppl.length ? ppl.map(s => `<span>${esc(s.name)}<i>${s.start}–${s.end}</i></span>`).join('') : '<span class="none">シフト未登録</span>';
+    const nd = d.need === 0 ? `<div class="nd"><b>${d.have}</b>人</div>`
+      : d.short > 0 ? `<div class="nd short"><b>${d.short}人不足</b>${d.have}／${d.need}人</div>`
+      : `<div class="nd"><b>${d.have}／${d.need}</b>人</div>`;
+    return `<li class="${cls}" data-d="${d.date}"><div class="d">${dt.getDate()}<small>${W[wd]}</small></div><div><div class="bk">${bk}</div><div class="ppl">${pp}</div></div>${nd}</li>`;
+  }).join('');
+  document.querySelectorAll('.day').forEach(li => li.onclick = () => openDay(li.dataset.d));
+  $('hist').innerHTML = DATA.history.length ? DATA.history.slice(0, 30).map(h =>
+    `<li><span class="at">${stampTxt(h.at)}</span><span class="op${h.op === '取消' ? ' c' : ''}">${esc(h.op)}</span>${esc(h.by)}${h.by !== h.name ? ` → ${esc(h.name)}` : ''}　${md(h.date)}<span class="det">${esc(h.detail)}</span></li>`).join('')
+    : '<li class="empty">この月の登録・変更はまだありません</li>';
+  const c = DATA.conf;
+  $('note').innerHTML = `必要人数は目安です。お客様がいる日は最低${c.minPeople}人、チェックアウト${c.perCleaner}棟ごとに清掃1人${c.inExtra ? `、チェックインがある日は＋${c.inExtra}人` : ''}で計算しています。` +
+    `<br>宿泊組数は予約台帳（各サイトの予約通知から自動記録）から数えています。` + (DATA.bookingError ? `<br>※${esc(DATA.bookingError)}` : '') +
+    `<br>${stampTxt(DATA.now)} 時点`;
+}
+function times() { const a = []; for (let h = 6; h <= 23; h++) for (const mm of ['00', '30']) a.push(`${h}:${mm}`); return a; }
+function openDay(date) {
+  CUR = date; EDIT = null;
+  const d = DATA.days.find(x => x.date === date), dt = new Date(date + 'T00:00:00');
+  $('ovT').innerHTML = `<em>${dt.getMonth()+1}/${dt.getDate()}</em>（${W[dt.getDay()]}）`;
+  const types = Object.keys(d.types || {}).map(k => `${esc(k)} ${d.types[k]}`).join('・');
+  $('ovSum').innerHTML = (d.stay || d.in || d.out ? `宿泊 <b>${d.stay}</b>組${types ? `（${types}）` : ''}<br>チェックイン <b>${d.in}</b>　チェックアウト <b>${d.out}</b>` : 'お客様なし') +
+    `<br>必要人数の目安 <b>${d.need}</b>人　登録 <b>${d.have}</b>人` + (d.short ? `　<span class="short">${d.short}人不足</span>` : '');
+  const ppl = DATA.shifts.filter(s => s.date === date);
+  $('ovList').innerHTML = ppl.map(s => {
+    const mineOk = ADMIN || s.name === NAME;
+    return `<div class="ent"><div class="r1"><b>${esc(s.name)}</b><span>${s.start}–${s.end}</span></div>` +
+      (s.memo ? `<div class="memo">${esc(s.memo)}</div>` : '') +
+      `<div class="stamp">登録 ${stampTxt(s.created)}（${esc(s.createdBy)}）${s.updated ? `<br>変更 ${stampTxt(s.updated)}（${esc(s.updatedBy)}）` : ''}</div>` +
+      (mineOk ? `<div class="acts"><button class="link" data-e="${s.id}">変更する</button><button class="link" data-x="${s.id}">取り消す</button></div>` : '') + '</div>';
+  }).join('') || '<p class="empty">この日のシフトはまだありません</p>';
+  $('ovList').querySelectorAll('[data-e]').forEach(b => b.onclick = () => setForm(DATA.shifts.find(s => s.id === b.dataset.e)));
+  $('ovList').querySelectorAll('[data-x]').forEach(b => b.onclick = () => del(b.dataset.x));
+  const names = ADMIN ? DATA.staff : [NAME];
+  $('fName').innerHTML = names.map(s => `<option>${esc(s)}</option>`).join('');
+  $('fName').disabled = !ADMIN; $('fNameL').textContent = ADMIN ? '名前' : '名前（自分のシフトを登録します）';
+  const opts = times().map(t => `<option>${t}</option>`).join('');
+  $('fS').innerHTML = opts; $('fE').innerHTML = opts;
+  $('fPre').innerHTML = (DATA.conf.presets || []).map(p => `<button data-p="${esc(p)}">${esc(p.replace('-', '–'))}</button>`).join('');
+  $('fPre').querySelectorAll('button').forEach(b => b.onclick = () => { const [s, e] = b.dataset.p.split('-'); $('fS').value = s; $('fE').value = e; });
+  const own = ppl.find(s => s.name === (ADMIN ? $('fName').value : NAME));
+  setForm(own || null);
+  $('fMsg').textContent = ''; $('fMsg').className = 'msg';
+  $('ov').hidden = false; window.scrollTo(0, 0); $('ov').scrollTop = 0;
+}
+function setForm(s) {
+  EDIT = s;
+  const p = (DATA.conf.presets || ['11:00-15:00'])[0].split('-');
+  $('fS').value = s ? s.start : p[0]; $('fE').value = s ? s.end : p[1]; $('fM').value = s ? s.memo || '' : '';
+  if (s) $('fName').value = s.name;
+  $('fT').textContent = s ? `${s.name.replace(/[\s　].*/, '')}さんのシフトを変更` : 'シフトを登録';
+  $('fGo').textContent = s ? '変更する' : '登録する';
+  if (s) $('fT').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+$('fName').onchange = () => setForm(DATA.shifts.find(s => s.date === CUR && s.name === $('fName').value) || null);
+$('fGo').onclick = () => {
+  const by = ADMIN ? '管理者' : NAME;
+  $('fGo').disabled = true; $('fMsg').className = 'msg'; $('fMsg').textContent = '送信中…';
+  call({action: 'shift_save', id: EDIT ? EDIT.id : '', date: CUR, name: $('fName').value, start: $('fS').value, end: $('fE').value, memo: $('fM').value, by: by, admin: ADMIN})
+    .then(r => {
+      if (!r.ok) throw new Error(r.error || '保存できませんでした');
+      const msg = r.same ? '変更はありませんでした' : `${r.op}しました　${stampTxt(r.at)}`;
+      return load().then(() => { openDay(CUR); $('fMsg').className = 'msg ok'; $('fMsg').textContent = msg; });
+    })
+    .catch(e => { $('fMsg').textContent = e.message || '送信できませんでした。電波を確認してもう一度押してください'; })
+    .finally(() => $('fGo').disabled = false);
+};
+function del(id) {
+  const s = DATA.shifts.find(x => x.id === id);
+  if (!s || !window.confirm(`${md(s.date)} ${s.name} ${s.start}–${s.end} を取り消しますか`)) return;
+  call({action: 'shift_delete', id: id, by: ADMIN ? '管理者' : NAME, admin: ADMIN})
+    .then(r => { if (!r.ok) throw new Error(r.error); return load().then(() => { openDay(CUR); $('fMsg').className = 'msg ok'; $('fMsg').textContent = `取り消しました　${stampTxt(r.at)}`; }); })
+    .catch(e => { $('fMsg').textContent = e.message || '取り消せませんでした'; });
+}
+$('ovX').onclick = () => { $('ov').hidden = true; };
+$('save').onclick = () => { const v = $('names').value; if (!v) return; NAME = v; try { localStorage.setItem('tc_name', v); } catch (e) {} render(); };
+$('change').onclick = () => { if (ADMIN) return; NAME = null; try { localStorage.removeItem('tc_name'); } catch (e) {} render(); };
+const shiftMonth = n => { const [y, m] = MONTH.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); MONTH = `${d.getFullYear()}-${pad(d.getMonth()+1)}`; load(); };
+$('prev').onclick = () => shiftMonth(-1); $('next').onclick = () => shiftMonth(1);
+load();
+</script>
+</body></html>
