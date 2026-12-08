@@ -108,6 +108,7 @@ h2 span{font-family:var(--serif);font-weight:400;font-size:11px;color:var(--sub)
     <ul class="hist" id="hist"></ul>
     <p class="note" id="note"></p>
     <button class="link unadmin" id="unadmin" hidden>名前を選び直す</button>
+    <button class="link unadmin" id="toadmin" hidden>管理者に切り替える（全員分を編集）</button>
   </main>
 </div>
 <div class="ov" id="ov" hidden><div class="wrap">
@@ -161,7 +162,7 @@ function render() {
     return;
   }
   $('pick').hidden = true; $('main').hidden = false;
-  $('change').hidden = ADMIN; $('unadmin').hidden = !ADMIN;
+  $('change').hidden = ADMIN; $('unadmin').hidden = !ADMIN; $('toadmin').hidden = ADMIN;
   if (ADMIN) { $('kind').textContent = 'SHIFT · ADMIN'; $('who').textContent = '管理者'; }
   else { $('kind').textContent = 'SHIFT'; $('who').textContent = NAME; }
   const [y, m] = DATA.month.split('-');
@@ -247,6 +248,7 @@ function del(id) {
 }
 $('ovX').onclick = () => { $('ov').hidden = true; };
 $('unadmin').onclick = () => { ADMIN = false; NAME = null; try { localStorage.removeItem('tc_admin'); localStorage.removeItem('tc_name'); } catch (e) {} window.scrollTo(0, 0); render(); };
+$('toadmin').onclick = () => { ADMIN = true; try { localStorage.setItem('tc_admin', '1'); } catch (e) {} window.scrollTo(0, 0); render(); };
 $('save').onclick = () => { const v = $('names').value; if (!v) return;
   if (v === '__admin') { ADMIN = true; try { localStorage.setItem('tc_admin', '1'); } catch (e) {} return render(); }
   NAME = v; try { localStorage.setItem('tc_name', v); } catch (e) {} render(); };
