@@ -41,6 +41,17 @@ header{display:flex;align-items:flex-end;justify-content:space-between;padding:2
 .duty li span{font-family:var(--serif);font-size:16px;color:var(--sub);font-variant-numeric:tabular-nums}
 .duty .none{display:block;color:var(--sub);font-size:13px;padding:6px 0}
 .duty .left{margin:8px 0 0;font-size:12px;color:var(--sub);line-height:1.8}
+.duty .left:empty{display:none}
+body.admin .duty{border-bottom:0}
+body.admin .duty li b{font-size:19px}
+.rest{margin:26px 0 0}
+.rest[hidden]{display:none}
+.rest h2{margin-top:0}
+.rest li{display:flex;justify-content:space-between;align-items:baseline;padding:11px 0;border-bottom:1px solid var(--line)}
+.rest li b{font-family:var(--mincho);font-weight:500;font-size:16px;letter-spacing:.06em}
+.rest li span{font-size:13px;color:var(--sub)}
+.rest li span em{font-style:normal;font-family:var(--serif);font-size:15px;font-variant-numeric:tabular-nums;margin-left:6px}
+.stamp{margin:18px 0 0;font-size:11px;color:var(--sub);letter-spacing:.08em}
 .btns{display:grid;gap:12px;margin:4px 0 8px}
 .btn{appearance:none;border:1px solid var(--ink);background:transparent;color:var(--ink);border-radius:999px;height:74px;padding:0 28px;
  display:flex;align-items:center;justify-content:space-between;font-family:var(--mincho);font-size:24px;font-weight:600;letter-spacing:.3em;transition:background .15s,color .15s}
@@ -93,6 +104,11 @@ h2 span{font-family:var(--serif);font-weight:400;font-size:11px;color:var(--sub)
   <div class="duty-h"><b>いま出勤中<small>ON DUTY</small></b><span class="cnt" id="dutyN">0<small>名</small></span></div>
   <ul id="dutyList"></ul>
   <p class="left" id="dutyLeft"></p>
+</section>
+<section class="rest" id="rest" hidden>
+  <h2>出勤していない人<span>OFF DUTY</span></h2>
+  <ul id="restList" style="list-style:none;margin:0;padding:0"></ul>
+  <p class="stamp" id="stamp"></p>
 </section>
 <main>
   <div class="pick" id="pick" hidden>
@@ -148,18 +164,32 @@ try { NAME = localStorage.getItem('tc_name'); } catch (e) {}
 
 // いま出勤中の人（全員分）。1分ごとと打刻のあとに更新
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// 管理者用の表示: リンクに ?admin を付けると、名前を選ばずに全員の出勤状況だけを見られる
+const ADMIN = /[?&]admin\b/.test(location.search);
+let STAFF = [];
 function renderDuty(d){
   const w = d.working || [], l = d.left || [];
+  if (ADMIN) {
+    const done = {}; l.forEach(p => done[p.name] = p.time);
+    const busy = new Set(w.map(p => p.name));
+    const rest = STAFF.filter(s => !busy.has(s));
+    $('restList').innerHTML = rest.length ? rest.map(s => `<li><b>${esc(s)}</b><span>${done[s] ? '退勤済み<em>' + done[s] + '</em>' : '未出勤'}</span></li>`).join('')
+      : '<li class="empty">全員出勤中です</li>';
+    const t = new Date(); $('stamp').textContent = `${t.getHours()}:${String(t.getMinutes()).padStart(2,'0')} 更新　1分ごとに自動で更新します`;
+    $('rest').hidden = false;
+  }
   $('dutyN').innerHTML = w.length + '<small>名</small>';
   $('dutyList').innerHTML = w.length ? w.map(p=>`<li><b class="${p.name===NAME?'me':''}">${esc(p.name)}</b><span>${p.since}〜</span></li>`).join('')
     : '<li class="none">いま出勤中の人はいません</li>';
-  $('dutyLeft').textContent = l.length ? '本日退勤済み　' + l.map(p=>`${p.name} ${p.time}`).join('　') : '';
+  $('dutyLeft').textContent = ADMIN ? '' : l.length ? '本日退勤済み　' + l.map(p=>`${p.name} ${p.time}`).join('　') : '';
   $('duty').hidden = false;
 }
 function loadDuty(){ call('getOnDuty').then(renderDuty).catch(()=>{}); }
 setInterval(loadDuty, 60000);
 
-function show(){ $('boot').hidden = true; $('pick').hidden = !!NAME; $('main').hidden = !NAME;
+function show(){ $('boot').hidden = true;
+  if (ADMIN) { document.body.classList.add('admin'); $('pick').hidden = $('main').hidden = true; document.querySelector('.kind').textContent = 'ON DUTY'; loadDuty(); return; }
+  $('pick').hidden = !!NAME; $('main').hidden = !NAME;
   if (NAME) { $('who').textContent = NAME; loadToday(); } loadDuty(); }
 function render(){
   const last = TODAY[TODAY.length-1];
@@ -176,6 +206,7 @@ function render(){
 function loadToday(){ call('getToday', NAME).then(t=>{TODAY=t||[];render();}).catch(()=>{$('log').innerHTML='<li class="empty">記録を読み込めませんでした</li>';}); }
 
 call('getConfig').then(d => {
+  STAFF = d.staff || [];
   $('names').innerHTML = d.staff.map(s => `<option>${s}</option>`).join('');
   if (NAME && !d.staff.includes(NAME)) NAME = null;
   show();
