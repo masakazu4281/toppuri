@@ -42,8 +42,6 @@ header{display:flex;align-items:flex-end;justify-content:space-between;padding:2
 .ppl .none{color:var(--sub);font-size:12px}
 .nd{text-align:right;font-size:11px;color:var(--sub);white-space:nowrap;padding-top:2px}
 .nd b{display:block;font-family:var(--serif);font-weight:400;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
-.nd.short b,.nd.short{color:var(--sea)}
-.nd.short b{font-family:var(--sans);font-weight:500;font-size:13px;letter-spacing:.04em}
 h2{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mincho);font-weight:500;font-size:14px;letter-spacing:.16em;margin:36px 0 4px;padding-bottom:8px;border-bottom:1px solid var(--ink)}
 h2 span{font-family:var(--serif);font-weight:400;font-size:11px;color:var(--sub);letter-spacing:.2em}
 .hist{list-style:none;margin:0;padding:0}
@@ -65,7 +63,6 @@ h2 span{font-family:var(--serif);font-weight:400;font-size:11px;color:var(--sub)
 .close{appearance:none;background:none;border:1px solid var(--line);border-radius:999px;height:38px;padding:0 16px;font-size:12px;letter-spacing:.12em;color:var(--ink);font-family:var(--sans)}
 .dsum{padding:12px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--sub);line-height:1.9}
 .dsum b{font-family:var(--serif);font-weight:500;font-size:16px;color:var(--ink);margin:0 2px}
-.dsum .short{color:var(--sea);font-weight:500}
 .ent{padding:14px 0;border-bottom:1px solid var(--line)}
 .ent .r1{display:flex;justify-content:space-between;align-items:baseline}
 .ent .r1 b{font-family:var(--mincho);font-weight:600;font-size:17px;letter-spacing:.06em}
@@ -118,7 +115,6 @@ h2 span{font-family:var(--serif);font-weight:400;font-size:11px;color:var(--sub)
   <div class="form">
     <h3 id="fT">シフトを登録</h3>
     <label class="lbl" id="fNameL">名前</label><select id="fName"></select>
-    <div class="pre" id="fPre"></div>
     <div class="two"><div><label class="lbl">開始</label><select id="fS"></select></div><i>–</i><div><label class="lbl">終了</label><select id="fE"></select></div></div>
     <label class="lbl">メモ（任意）</label><input id="fM" maxlength="100" placeholder="例　清掃のみ／チェックイン対応">
     <button class="btn" id="fGo">登録する</button>
@@ -166,11 +162,9 @@ function render() {
   else $('who').textContent = NAME;
   const [y, m] = DATA.month.split('-');
   $('monT').innerHTML = `${y}年<em>${+m}</em>月`;
-  const shortDays = DATA.days.filter(d => d.short > 0 && d.date >= today).length;
   const mine = DATA.shifts.filter(s => s.name === NAME).length;
   const nights = DATA.days.reduce((a, d) => a + d.stay, 0);
-  $('sum').innerHTML = `<span>宿泊<em>${nights}</em>組泊</span>` + (ADMIN ? '' : `<span>あなたの出勤<em>${mine}</em>日</span>`) +
-    `<span class="${shortDays ? 's' : ''}">人数不足<em>${shortDays}</em>日</span>`;
+  $('sum').innerHTML = `<span>宿泊<em>${nights}</em>組泊</span>` + (ADMIN ? '' : `<span>あなたの出勤<em>${mine}</em>日</span>`);
   $('days').innerHTML = DATA.days.map(d => {
     const dt = new Date(d.date + 'T00:00:00'), wd = dt.getDay();
     const ppl = DATA.shifts.filter(s => s.date === d.date);
@@ -178,8 +172,7 @@ function render() {
     const bk = (d.stay || d.in || d.out) ? `宿泊 <b>${d.stay}</b>組　IN <b>${d.in}</b>　OUT <b>${d.out}</b>` : 'お客様なし';
     const pp = ppl.length ? ppl.map(s => `<span>${esc(s.name)}<i>${s.start}–${s.end}</i></span>`).join('') : '<span class="none">シフト未登録</span>';
     const nd = d.need === 0 ? `<div class="nd"><b>${d.have}</b>人</div>`
-      : d.short > 0 ? `<div class="nd short"><b>${d.short}人不足</b>${d.have}／${d.need}人</div>`
-      : `<div class="nd"><b>${d.have}／${d.need}</b>人</div>`;
+      : `<div class="nd"><b>${d.have}／${d.need}</b>登録／目安</div>`;
     return `<li class="${cls}" data-d="${d.date}"><div class="d">${dt.getDate()}<small>${W[wd]}</small></div><div><div class="bk">${bk}</div><div class="ppl">${pp}</div></div>${nd}</li>`;
   }).join('');
   document.querySelectorAll('.day').forEach(li => li.onclick = () => openDay(li.dataset.d));
@@ -198,7 +191,7 @@ function openDay(date) {
   $('ovT').innerHTML = `<em>${dt.getMonth()+1}/${dt.getDate()}</em>（${W[dt.getDay()]}）`;
   const types = Object.keys(d.types || {}).map(k => `${esc(k)} ${d.types[k]}`).join('・');
   $('ovSum').innerHTML = (d.stay || d.in || d.out ? `宿泊 <b>${d.stay}</b>組${types ? `（${types}）` : ''}<br>チェックイン <b>${d.in}</b>　チェックアウト <b>${d.out}</b>` : 'お客様なし') +
-    `<br>必要人数の目安 <b>${d.need}</b>人　登録 <b>${d.have}</b>人` + (d.short ? `　<span class="short">${d.short}人不足</span>` : '');
+    `<br>必要人数の目安 <b>${d.need}</b>人　登録 <b>${d.have}</b>人`;
   const ppl = DATA.shifts.filter(s => s.date === date);
   $('ovList').innerHTML = ppl.map(s => {
     const mineOk = ADMIN || s.name === NAME;
@@ -214,8 +207,6 @@ function openDay(date) {
   $('fName').disabled = !ADMIN; $('fNameL').textContent = ADMIN ? '名前' : '名前（自分のシフトを登録します）';
   const opts = times().map(t => `<option>${t}</option>`).join('');
   $('fS').innerHTML = opts; $('fE').innerHTML = opts;
-  $('fPre').innerHTML = (DATA.conf.presets || []).map(p => `<button data-p="${esc(p)}">${esc(p.replace('-', '–'))}</button>`).join('');
-  $('fPre').querySelectorAll('button').forEach(b => b.onclick = () => { const [s, e] = b.dataset.p.split('-'); $('fS').value = s; $('fE').value = e; });
   const own = ppl.find(s => s.name === (ADMIN ? $('fName').value : NAME));
   setForm(own || null);
   $('fMsg').textContent = ''; $('fMsg').className = 'msg';
@@ -223,7 +214,7 @@ function openDay(date) {
 }
 function setForm(s) {
   EDIT = s;
-  const p = (DATA.conf.presets || ['11:00-15:00'])[0].split('-');
+  const p = ['11:00', '15:00'];
   $('fS').value = s ? s.start : p[0]; $('fE').value = s ? s.end : p[1]; $('fM').value = s ? s.memo || '' : '';
   if (s) $('fName').value = s.name;
   $('fT').textContent = s ? `${s.name.replace(/[\s　].*/, '')}さんのシフトを変更` : 'シフトを登録';
