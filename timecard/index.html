@@ -141,7 +141,7 @@ h2 span{font-family:var(--serif);font-weight:400;font-size:11px;color:var(--sub)
 let API = '';
 try {
   const id = location.hash.replace(/^#/, '');
-  if (/^AKfy[\w-]{20,}$/.test(id)) { localStorage.setItem('tc_api', id); history.replaceState(null, '', location.pathname); }
+  if (/^AKfy[\w-]{20,}$/.test(id)) { localStorage.setItem('tc_api', id); history.replaceState(null, '', location.pathname + location.search); }
   const sid = localStorage.getItem('tc_api');
   if (sid) API = 'https://script.google.com/macros/s/' + sid + '/exec';
 } catch (e) {}
