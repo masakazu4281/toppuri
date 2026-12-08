@@ -109,6 +109,7 @@ h2 span{font-family:var(--serif);font-weight:400;font-size:11px;color:var(--sub)
   <h2>出勤していない人<span>OFF DUTY</span></h2>
   <ul id="restList" style="list-style:none;margin:0;padding:0"></ul>
   <p class="stamp" id="stamp"></p>
+  <button class="link" id="unadmin">この端末で打刻する（名前を選び直す）</button>
 </section>
 <main>
   <div class="pick" id="pick" hidden>
@@ -165,7 +166,9 @@ try { NAME = localStorage.getItem('tc_name'); } catch (e) {}
 // いま出勤中の人（全員分）。1分ごとと打刻のあとに更新
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // 管理者用の表示: リンクに ?admin を付けると、名前を選ばずに全員の出勤状況だけを見られる
-const ADMIN = /[?&]admin\b/.test(location.search);
+// 名前の選択で「管理者」を選んだ端末は、次回から名前を選ばずにこの表示になる
+let ADMIN = /[?&]admin\b/.test(location.search);
+try { if (localStorage.getItem('tc_admin') === '1') ADMIN = true; } catch (e) {}
 let STAFF = [];
 function renderDuty(d){
   const w = d.working || [], l = d.left || [];
@@ -207,12 +210,16 @@ function loadToday(){ call('getToday', NAME).then(t=>{TODAY=t||[];render();}).ca
 
 call('getConfig').then(d => {
   STAFF = d.staff || [];
-  $('names').innerHTML = d.staff.map(s => `<option>${s}</option>`).join('');
+  $('names').innerHTML = d.staff.map(s => `<option>${s}</option>`).join('') + '<option value="__admin">管理者（出勤状況を見る）</option>';
   if (NAME && !d.staff.includes(NAME)) NAME = null;
   show();
 }).catch(() => $('boot').textContent = API ? '読み込めませんでした。電波を確認して開き直してください' : 'LINEの「タイムカード」ボタンから開いてください');
 
-$('save').onclick = () => { NAME = $('names').value; try { localStorage.setItem('tc_name', NAME); } catch (e) {} show(); };
+$('unadmin').onclick = () => { ADMIN = false; try { localStorage.removeItem('tc_admin'); } catch (e) {}
+  document.body.classList.remove('admin'); $('rest').hidden = true; document.querySelector('.kind').textContent = 'TIME CARD';
+  NAME = null; try { localStorage.removeItem('tc_name'); } catch (e) {} show(); };
+$('save').onclick = () => { if ($('names').value === '__admin') { ADMIN = true; try { localStorage.setItem('tc_admin', '1'); } catch (e) {} return show(); }
+  NAME = $('names').value; try { localStorage.setItem('tc_name', NAME); } catch (e) {} show(); };
 $('change').onclick = () => { NAME = null; try { localStorage.removeItem('tc_name'); } catch (e) {} show(); };
 
 function sheet(html){ $('sheet').innerHTML = html; $('ov').hidden = false; }
